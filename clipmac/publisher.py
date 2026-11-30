@@ -3,6 +3,7 @@ from pathlib import Path
 
 from .state import RUNTIME, atomic_json, settings
 from .environment import require_live
+from . import accounts
 
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"]
 CLIENT = RUNTIME / "credentials" / "youtube_client.json"
@@ -38,7 +39,7 @@ def is_upload_limit_error(exc):
 
 
 def save_client(payload):
-    require_live("OAuth-Zugang speichern")
+    require_live("Google-OAuth-Konfiguration speichern")
     installed = payload.get("installed", {})
     if not installed.get("client_id") or not installed.get("client_secret"):
         raise ValueError("Bitte die JSON-Datei einer Google OAuth-Desktop-App wählen.")
@@ -48,45 +49,62 @@ def save_client(payload):
     atomic_json(CLIENT, payload, private=True)
 
 
+def _transport():
+    import httplib2
+    transport = httplib2.Http(timeout=30)
+    # Resumable uploads use 308 as Resume Incomplete, not a redirect.
+    transport.redirect_codes = frozenset(transport.redirect_codes) - {308}
+    return transport
+
+
 def connect():
-    require_live("YouTube-Anmeldung")
+    require_live("YouTube-Konto verbinden")
     from google_auth_oauthlib.flow import InstalledAppFlow
+    from google_auth_httplib2 import AuthorizedHttp
     from googleapiclient.discovery import build
     if not CLIENT.exists():
-        raise RuntimeError("Zuerst Google OAuth-Desktop-JSON auswählen.")
+        raise RuntimeError("Die Google-Grundeinrichtung fehlt. Einmalig die OAuth-Desktop-Datei in den erweiterten Einstellungen hinterlegen.")
+    accounts.ensure_legacy()
     flow = InstalledAppFlow.from_client_secrets_file(str(CLIENT), SCOPES)
     credentials = flow.run_local_server(host="localhost", port=0, timeout_seconds=180,
+                                       prompt="select_account consent", access_type="offline",
                                        authorization_prompt_message="Google-Anmeldung im Browser geöffnet.",
-                                       success_message="YouTube verbunden. Du kannst dieses Fenster schließen.")
-    service = build("youtube", "v3", credentials=credentials, cache_discovery=False)
-    channels = service.channels().list(part="snippet", mine=True).execute().get("items", [])
+                                       success_message="YouTube-Kanal verbunden. Du kannst dieses Fenster schließen.")
+    service = build("youtube", "v3", http=AuthorizedHttp(credentials, http=_transport()), cache_discovery=False)
+    channels = service.channels().list(part="snippet", mine=True).execute(num_retries=0).get("items", [])
     if len(channels) != 1:
         raise RuntimeError("Bitte bei Google genau den gewünschten YouTube-Kanal auswählen.")
     channel = channels[0]
-    atomic_json(TOKEN, json.loads(credentials.to_json()), private=True)
-    cfg = settings()
-    cfg.update(channel_id=channel["id"], channel_title=channel["snippet"]["title"])
-    atomic_json(RUNTIME / "settings.json", cfg)
-    return cfg["channel_title"]
+    accounts.register(channel["id"], channel["snippet"]["title"], json.loads(credentials.to_json()))
+    return channel["snippet"]["title"]
 
 
 def service_for_channel(channel_id):
     require_live("YouTube-Zugriff")
-    from google.auth.transport.requests import Request
+    from google_auth_httplib2 import AuthorizedHttp, Request
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
-    if not channel_id or not TOKEN.exists():
+    if not channel_id:
         raise RuntimeError("YouTube ist noch nicht verbunden.")
-    credentials = Credentials.from_authorized_user_file(str(TOKEN), SCOPES)
+    accounts.ensure_legacy()
+    token = accounts.token_path(channel_id)
+    if not token.is_file():
+        raise RuntimeError("Für diesen YouTube-Kanal fehlt die Anmeldung. Bitte den Kanal erneut verbinden.")
+    credentials = Credentials.from_authorized_user_file(str(token), SCOPES)
+    transport = _transport()
     if credentials.expired and credentials.refresh_token:
-        credentials.refresh(Request())
-        atomic_json(TOKEN, json.loads(credentials.to_json()), private=True)
+        from google.auth.exceptions import RefreshError
+        try:
+            credentials.refresh(Request(transport))
+        except RefreshError as exc:
+            raise RuntimeError("YouTube-Anmeldung abgelaufen oder widerrufen. Im Dashboard den betroffenen Kanal erneut verbinden.") from exc
+        atomic_json(token, json.loads(credentials.to_json()), private=True)
     if not credentials.valid:
-        raise RuntimeError("Bitte YouTube erneut verbinden.")
-    service = build("youtube", "v3", credentials=credentials, cache_discovery=False)
-    channels = service.channels().list(part="id", mine=True).execute().get("items", [])
+        raise RuntimeError("Bitte diesen YouTube-Kanal erneut verbinden.")
+    service = build("youtube", "v3", http=AuthorizedHttp(credentials, http=transport), cache_discovery=False)
+    channels = service.channels().list(part="id", mine=True).execute(num_retries=0).get("items", [])
     if [c["id"] for c in channels] != [channel_id]:
-        raise RuntimeError("Der angemeldete YouTube-Kanal stimmt nicht mit dem Zielkanal überein.")
+        raise RuntimeError("Der angemeldete YouTube-Kanal stimmt nicht mit dem Zielkanal überein. Upload gesperrt.")
     return service
 
 
@@ -100,6 +118,8 @@ def upload_body(metadata):
 
 def upload(service, result):
     require_live("YouTube-Upload")
+    from .telegram_review import require_approval
+    require_approval(result)
     from googleapiclient.http import MediaFileUpload
     path = Path(result["file"])
     if not path.is_file():
@@ -120,3 +140,39 @@ def upload(service, result):
     if not response.get("id"):
         raise RuntimeError("YouTube hat keine Video-ID zurückgegeben.")
     return {"id": response["id"], "privacy": response.get("status", {}).get("privacyStatus", "unknown")}
+
+
+def find_confirmed_upload(service, job):
+    """Read-only reconciliation; ambiguous or absent matches never trigger a retry."""
+    require_live("YouTube-Upload-Abgleich")
+    path = Path(job['result']['file'])
+    if not path.is_file():
+        return None
+    expected = upload_body(job['result']['metadata'])['snippet']
+    channel = service.channels().list(part='contentDetails', mine=True).execute()
+    playlist = channel['items'][0]['contentDetails']['relatedPlaylists']['uploads']
+    recent = service.playlistItems().list(part='contentDetails', playlistId=playlist, maxResults=50).execute()
+    ids = [v['contentDetails']['videoId'] for v in recent.get('items', [])]
+    if not ids:
+        return None
+    videos = service.videos().list(part='snippet,status,fileDetails', id=','.join(ids)).execute()
+    return unique_upload_match(videos.get('items', []), expected, path.stat().st_size, job['updated'])
+
+
+def unique_upload_match(videos, expected, size, attempted_at):
+    from datetime import datetime
+    matches = []
+    for video in videos:
+        snippet, status = video.get('snippet', {}), video.get('status', {})
+        try:
+            published = datetime.fromisoformat(snippet['publishedAt'].replace('Z', '+00:00')).timestamp()
+            same_size = int(video.get('fileDetails', {}).get('fileSize', -1)) == size
+        except (KeyError, ValueError, TypeError):
+            continue
+        if (same_size and snippet.get('title') == expected['title']
+                and snippet.get('description', '') == expected['description']
+                and abs(published - attempted_at) <= 7200
+                and status.get('uploadStatus') in {'uploaded', 'processed'}):
+            matches.append({'id': video['id'], 'published': published,
+                            'privacy': status.get('privacyStatus', 'unknown')})
+    return matches[0] if len(matches) == 1 else None

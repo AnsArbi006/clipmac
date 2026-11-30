@@ -69,7 +69,7 @@ with patch.object(launch, 'reachable') as reachable, patch.object(launch.webbrow
     def test_low_level_external_actions_are_blocked_before_using_dependencies(self):
         code = '''
 from unittest.mock import MagicMock
-from clipmac import publisher, tiktok
+from clipmac import publisher, tiktok, media
 from clipmac.engine import Engine
 from clipmac.tiktok_service import TikTokController
 from clipmac.state import Store, settings, secrets
@@ -82,7 +82,8 @@ calls = [lambda: publisher.upload(MagicMock(), {}), publisher.connect,
          lambda: tiktok.publish('demo', 'id', session=MagicMock()),
          lambda: tiktok.post_once(MagicMock()),
          lambda: TikTokController(store).start('check'),
-         lambda: Engine(store).start(), lambda: Engine(store).discover()]
+         lambda: Engine(store).start(), lambda: Engine(store).discover(),
+         lambda: media.download({}, None)]
 for call in calls:
     try: call()
     except RuntimeError as e: assert 'Entwicklungsmodus' in str(e)

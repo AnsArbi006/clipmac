@@ -53,24 +53,22 @@ function renderGallery(s){
   updatePreviewReview();
 }
 function videoCard(job,s){
-  const synthetic=job.result.synthetic===true;
   const title=job.result.metadata?.title||job.clip.title||job.id;
   const row=el('article',undefined,'job video-card');row.dataset.status=job.status;row.dataset.clipId=job.id;
-  const thumbnail=el(job.result.file||synthetic?'button':'a',undefined,'video-thumbnail');
+  const thumbnail=el(job.result.file?'button':'a',undefined,'video-thumbnail');
   thumbnail.setAttribute('aria-label',job.result.file?'Vorschau: '+title:'Originalclip auf Twitch: '+title);
   if(job.result.file){thumbnail.type='button';thumbnail.onclick=()=>openPreview(job)}
-  else if(synthetic){thumbnail.disabled=true;thumbnail.setAttribute('aria-label','Synthetisches Vorschaubild ohne Video')}
   else{thumbnail.href=job.clip.url||'https://www.twitch.tv/';thumbnail.target='_blank';thumbnail.rel='noreferrer'}
   const placeholder=el('span',undefined,'thumbnail-placeholder');placeholder.innerHTML=playSvg;placeholder.append(el('span','Vorschau wird geladen'));thumbnail.append(placeholder);
   const img=el('img');img.alt='Twitch-Vorschaubild: '+title;img.loading='lazy';img.decoding='async';img.width=480;img.height=272;
   const remote=job.clip.thumbnail_url;
-  if(typeof remote==='string'&&(remote.startsWith('https://')||(s.development&&remote==='/dev-thumbnail.svg'))){
+  if(typeof remote==='string'&&remote.startsWith('https://')){
     img.src=remote;img.onload=()=>placeholder.hidden=true;img.onerror=()=>{img.hidden=true;placeholder.lastChild.textContent='Kein Vorschaubild'};thumbnail.append(img);
   }else placeholder.lastChild.textContent='Kein Vorschaubild';
   const held=hasOpenReport(s,job.id)&&['queued','downloading','editing','ready','failed'].includes(job.status);
   thumbnail.append(el('span',held?'Problem gemeldet':labels[job.status]||job.status,'thumbnail-status status-'+(held?'failed':job.status)));
   const play=el('span',undefined,'thumbnail-play');play.innerHTML=playSvg;thumbnail.append(play);
-  thumbnail.append(el('span',synthetic?'Synthetische Vorschau':'Twitch-Vorschau','thumbnail-source'));
+  thumbnail.append(el('span','Twitch-Vorschau','thumbnail-source'));
   const seconds=Math.round(job.clip.duration||0);thumbnail.append(el('span',`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`,'thumbnail-duration'));
   row.append(thumbnail);
   const body=el('div',undefined,'video-card-body');
@@ -81,7 +79,7 @@ function videoCard(job,s){
   renderLearning(body,job,s.learning||{});
   if(!job.result.file)body.append(el('p',['editing','downloading'].includes(job.status)?'Dein Short wird gerade vorbereitet.':'Bewertung verfügbar, sobald der Schnitt fertig ist.','preparing-note'));
   const actions=el('div',undefined,'buttons card-actions');const report=el('button','Problem melden');report.onclick=()=>openReport(job);actions.append(report);
-  if(job.youtube_id&&!synthetic){const a=el('a','YouTube ↗','linkbutton');a.href='https://youtu.be/'+encodeURIComponent(job.youtube_id);a.target='_blank';a.rel='noreferrer';actions.append(a)}
+  if(job.youtube_id){const a=el('a','YouTube ↗','linkbutton');a.href='https://youtu.be/'+encodeURIComponent(job.youtube_id);a.target='_blank';a.rel='noreferrer';actions.append(a)}
   for(const [states,route,text] of [[['failed'],'retry','Erneut schneiden'],[['queued','failed','ready'],'skip','Überspringen']])if(states.includes(job.status)){const b=el('button',text);b.onclick=()=>post(route,{id:job.id}).catch(e=>show(e.message));actions.append(b)}
   if(job.status==='upload_unknown'){const b=el('button','YouTube-ID übernehmen');b.onclick=()=>{const id=prompt('Falls bereits auf YouTube vorhanden: 11-stellige Video-ID eingeben.');if(id)post('reconcile',{id:job.id,video_id:id.trim()}).catch(e=>show(e.message))};actions.append(b)}
   body.append(actions);renderReports(body,job,s.reports||[]);row.append(body);return row;

@@ -77,6 +77,15 @@ class LearningTests(unittest.TestCase):
         self.assertIsNone(sample["comments"])
         self.assertEqual(collect_performance(self.store, service, "mine", 4900), 0)
 
+    def test_collect_keeps_other_channel_history_untouched(self):
+        with self.store.db() as db:
+            db.execute("UPDATE jobs SET target_channel_id='other' WHERE id='clip1'")
+        service = MagicMock()
+        self.assertEqual(collect_performance(self.store, service, "mine", 4800, force=True), 0)
+        service.videos.assert_not_called()
+        self.assertEqual(self.store.performance_rows(), [])
+        self.assertEqual(self.store.performance_sync_rows(), [])
+
     def test_failed_api_read_backoffs_without_zero_snapshot(self):
         service = MagicMock()
         service.videos.return_value.list.return_value.execute.side_effect = TimeoutError()

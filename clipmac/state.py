@@ -30,6 +30,7 @@ DEFAULTS = {
     "facecam_share": 1 / 3,
     "facecam_crops": {},
     "publish_enabled": True,
+    "telegram_approval_required": True,
     "channel_id": "",
     "channel_title": "",
 }
@@ -163,6 +164,19 @@ class Store:
                 );
             """)
 
+
+            for table in ("jobs", "publish_batches"):
+                if "target_channel_id" not in {r[1] for r in db.execute(f"PRAGMA table_info({table})")}:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN target_channel_id TEXT NOT NULL DEFAULT ''")
+        self.bind_unassigned(settings().get("channel_id", ""))
+
+    def bind_unassigned(self, channel_id):
+        """One-time legacy association; switching never retargets bound jobs."""
+        if channel_id:
+            with self.db() as db:
+                for table in ("jobs", "publish_batches"):
+                    db.execute(f"UPDATE {table} SET target_channel_id=? WHERE target_channel_id=''", (channel_id,))
+
     @contextmanager
     def db(self):
         db = sqlite3.connect(self.path, timeout=20)
@@ -189,13 +203,13 @@ class Store:
             row = db.execute("SELECT * FROM jobs WHERE id=?", (clip_id,)).fetchone()
         return {**dict(row), "clip": json.loads(row["clip"]), "result": json.loads(row["result"])} if row else None
 
-    def add(self, clip):
+    def add(self, clip, target_channel_id=None):
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,180}", clip["id"]):
             raise ValueError("Ungültige Clip-ID")
         now = time.time()
         with self.db() as db:
-            return db.execute("INSERT OR IGNORE INTO jobs(id,clip,status,created,updated) SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM deleted_clips WHERE id=?)",
-                              (clip["id"], json.dumps(clip), "queued", now, now, clip["id"])).rowcount == 1
+            return db.execute("INSERT OR IGNORE INTO jobs(id,clip,status,created,updated,target_channel_id) SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM deleted_clips WHERE id=?)",
+                              (clip["id"], json.dumps(clip), "queued", now, now, settings().get("channel_id", "") if target_channel_id is None else target_channel_id, clip["id"])).rowcount == 1
 
     def known_clips(self):
         with self.db() as db:
@@ -273,7 +287,9 @@ class Store:
             from .scheduling import batch_job
             return batch_job(self, now, cfg)
         held = {r["clip_id"] for r in self.report_rows() if r["status"] == "open"}
-        ready = [r for r in self.rows("ready") if r["id"] not in held]
+        ready = [r for r in self.rows("ready") if r["id"] not in held and (not cfg or r["target_channel_id"] in ("", cfg.get("channel_id", "")))]
+        from .telegram_review import approved
+        ready = [r for r in ready if approved(r["result"], self)]
         return ready[0] if ready else None
 
     def add_report(self, clip_id, note, position, cfg):

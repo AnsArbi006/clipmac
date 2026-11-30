@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from clipmac.state import Store, select_clips, overlaps, atomic_json
+from clipmac.state import Store, DEFAULTS, select_clips, overlaps, atomic_json
 from clipmac.media import keep_intervals, silence_intervals, safe_ass, write_subtitles
 from clipmac.publisher import upload_body
 
@@ -16,6 +16,8 @@ class PipelineTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.store = Store(Path(self.temp.name) / "queue.db")
         self.now = datetime(2026, 11, 17, 12, tzinfo=timezone.utc)
+        approval = patch('clipmac.telegram_review.settings', return_value={**DEFAULTS, 'telegram_approval_required': False})
+        approval.start(); self.addCleanup(approval.stop)
 
     def clip(self, name, hours=1, views=10, offset=10):
         return {"id": name, "created_at": (self.now-timedelta(hours=hours)).isoformat(),
@@ -77,9 +79,9 @@ class PipelineTests(unittest.TestCase):
         self.assertAlmostEqual(sum(b-a for a,b in spans), 5.3)
 
     def test_trailing_and_all_silence(self):
-        self.assertEqual(silence_intervals("silence_start: 2.0\nsilence_end: 3.0\nsilence_start: 7.0", 10), [(2,3),(7,10)])
+        self.assertEqual(silence_intervals("lavfi.silence_start=2.0\nlavfi.silence_end=3.0\nlavfi.silence_start=7.0", 10), [(2,3),(7,None)])
         with self.assertRaises(RuntimeError):
-            keep_intervals([(0, 10)], 10)
+            keep_intervals([(0, None)], 10)
 
     def test_caption_timing_and_escape(self):
         path = Path(self.temp.name) / "captions.ass"
