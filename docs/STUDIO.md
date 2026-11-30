@@ -97,6 +97,8 @@ Die automatisierten Nachweise verwenden synthetische Konten; sie belegen keine w
 - Neue Tests umfassen Profile, isolierte Kanalfehler, korrekten Zielkanal, Kids-Flag, persistente und atomar geprüfte Termine, Importgrenzen, Deduplizierung, Wiederherstellung fehlender Dateien und manuelles Retry ohne Twitch-Download.
 - Veröffentlichungsscan des Git-Index: 96 Dateien, keine gesperrten Pfade oder bekannten Secret-Muster; kein vollständiger Sicherheitsnachweis.
 - JS-Syntax geprüft; synthetische und leere Kontovorschau auf 1512px und 390px ohne horizontalen Überlauf oder JS-Fehler geprüft.
+- Tatsächliche Produktionsoberfläche auf 1512px und 390px ebenfalls ausschließlich lesend geprüft: verbundenes aktiviertes Originalprofil, globale Pause, MP4-Picker, keine JS-Fehler oder horizontaler Überlauf.
+- Lieferung: [Draft-PR #7](https://github.com/AnsArbi006/clipmac/pull/7), auf dem noch offenen [CM-014-PR #6](https://github.com/AnsArbi006/clipmac/pull/6) aufgebaut. Kein Merge.
 - Deployment 01:23 Uhr nach lokaler Code-/SQLite-/Einstellungssicherung unter `runtime/code-backups/workflows-20261130-012329`. Datenbankprüfung `ok`, Spalte `not_before` vorhanden, ein Listener auf Port 8768.
 - Bestehendes Kanalprofil und Papaplatte-Regeln unverändert übernommen. Keine Uploads als Teil der Abnahme ausgeführt. Die globale Automatik war vorher pausiert und bleibt pausiert; Profilaktivierung und Automatikstatus sind getrennt.
 - Die zusätzlichen echten Kids-/Black-Stories-Kanäle sind noch nicht verbunden. Kein echter Lemo-Export übernommen und kein Generator installiert.

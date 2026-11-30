@@ -48,7 +48,7 @@ Es gibt keine parallelen Encoder-Pipelines und keinen öffentlich erreichbaren W
 
 CM-015 ist lokal integriert und am 30.11.2026 um 01:23 Uhr nach Sicherung von Code, SQLite und Einstellungen in die lokale Produktion übernommen. Der Server antwortet auf Port 8768; es existiert nur ein Listener. SQLite `quick_check` liefert `ok`, die additive Spalte `not_before` ist vorhanden. Der bestehende Kanal wurde als verbundenes, aktiviertes Profil mit Papaplatte/168 Stunden/Top10/3 je 60 Minuten übernommen. Die globale Automatik war vor dem Deployment pausiert und bleibt pausiert; dies ist von der Profilaktivierung getrennt. Keine fertigen Clips warteten auf Upload.
 
-- Branch: `task/CM-015-channel-workflows`, basiert auf dem noch offenen CM-014-PR #6; kein Merge.
+- [Draft-PR #7](https://github.com/AnsArbi006/clipmac/pull/7), Branch: `task/CM-015-channel-workflows`, basiert auf dem noch offenen CM-014-PR #6; kein Merge.
 - `python -m unittest discover -s tests`: 194 Tests ausgeführt, 8 übersprungen, keine Fehler (Python 3.10.5).
 - Getestet: getrennte Konto-/Profilkonfiguration, Mehrkanal-Fehlerisolation, frühester Termin am atomaren Upload-Claim, Kids-Flag, MP4-Validierung, Import-Deduplizierung und sichere Wiederholung.
 - JS-Syntax und synthetische Desktop-/Mobilvorschau geprüft. Die genaue UI-Abnahme steht in [STUDIO.md](docs/STUDIO.md).

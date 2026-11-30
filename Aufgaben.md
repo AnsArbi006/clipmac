@@ -254,7 +254,7 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 
 ## CM-015 – Kanalprofile und fertige Filme importieren
 
-**Status:** Zur Prüfung. Branch `task/CM-015-channel-workflows`, auf CM-014 aufgebaut. Lokal integriert und am 30.11.2026 bereitgestellt; 194 Tests ausgeführt, 8 übersprungen, keine Fehler. Ersetzt die Begrenzung auf einen laufenden Veröffentlichungsbereich.
+**Status:** Zur Prüfung, [Draft-PR #7](https://github.com/AnsArbi006/clipmac/pull/7). Branch `task/CM-015-channel-workflows`, auf CM-014 aufgebaut. Lokal integriert und am 30.11.2026 bereitgestellt; 194 Tests ausgeführt, 8 übersprungen, keine Fehler. Ersetzt die Begrenzung auf einen laufenden Veröffentlichungsbereich.
 
 **Umfang:** Mehrere aktivierte Kanalprofile werden seriell bedient, getrennte Regeln und Beschreibungsvorlagen, eigenes `made_for_kids`-Flag, frühester Veröffentlichungszeitpunkt pro Job, Tagesübersicht und direkter MP4-Import mit explizitem Zielkanal. Neue Profile starten deaktiviert; der gewählte Dashboard-Kanal ist nicht die alleinige aktive Pipeline.
 
