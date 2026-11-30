@@ -81,6 +81,7 @@ def video_statistics(item, channel_id):
 def collect_performance(store, service, channel_id, now, force=False):
     schedules = {r["clip_id"]: r for r in store.performance_sync_rows()}
     jobs = [j for j in store.rows("published") if j["youtube_id"] and j["published"]
+            and j.get("target_channel_id", "") in ("", channel_id)
             and (force or schedules.get(j["id"], {}).get("next_check", 0) <= now)]
     for start in range(0, len(jobs), 50):
         batch = jobs[start:start+50]

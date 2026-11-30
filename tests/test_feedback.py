@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from clipmac.feedback import diagnose, original_time, prepare_case
 from clipmac.state import DEFAULTS, Store
@@ -13,6 +14,8 @@ class FeedbackTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.store = Store(self.root / "queue.sqlite")
+        approval = patch('clipmac.telegram_review.settings', return_value={**DEFAULTS, 'telegram_approval_required': False})
+        approval.start(); self.addCleanup(approval.stop)
         for name in ("clip1", "clip2"):
             self.store.add({"id": name, "broadcaster_name": "Streamer", "title": "Test"})
             self.store.update(name, "ready", result={"render": {"duration": 20}})

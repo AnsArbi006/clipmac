@@ -15,7 +15,7 @@ class ContentPolicyTests(unittest.TestCase):
         self.cfg = {'required_game_id': '1867279146', 'required_game_name': 'Grand Theft Auto VI',
                     'streamers': ['papaplatte', 'trymacs'], 'lookback_hours': 7,
                     'selection_scope': 'global', 'publish_enabled': True, 'channel_id': 'test',
-                    'publish_interval_minutes': 0}
+                    'publish_interval_minutes': 0, 'telegram_approval_required': False}
 
     def clip(self, name, views=10, **changes):
         return {'id': name, 'game_id': '1867279146', 'streamer_login': 'papaplatte',
@@ -82,9 +82,10 @@ class ContentPolicyTests(unittest.TestCase):
     def test_freshness_rechecked_after_authentication(self):
         with tempfile.TemporaryDirectory() as temp:
             store = Store(Path(temp)/'queue.db');engine = Engine(store)
-            store.add(self.clip('fresh'));store.update('fresh','ready');engine.active.set()
+            video=Path(temp)/'video.mp4';video.write_bytes(b'synthetic')
+            store.add(self.clip('fresh'), target_channel_id=self.cfg['channel_id']);store.update('fresh','ready',result={'file':str(video)});engine.active.set()
             changed = {**self.cfg, 'streamers': ['trymacs']}
-            with patch('clipmac.engine.settings', side_effect=[self.cfg, changed]), patch('clipmac.engine.publisher.service_for_channel'), patch('clipmac.engine.publisher.upload') as upload:
+            with patch('clipmac.engine.settings', side_effect=[self.cfg, changed, changed, changed]), patch('clipmac.telegram_review.settings', return_value=self.cfg), patch('clipmac.engine.publisher.service_for_channel'), patch('clipmac.engine.publisher.upload') as upload:
                 engine.publish_one()
                 upload.assert_not_called()
             self.assertEqual(store.get('fresh')['status'], 'policy_blocked')

@@ -1,12 +1,12 @@
 # ClipMac – Arbeitsaufträge für die Weiterentwicklung
 
-Stand: 19.11.2026. Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
+Stand: 30.11.2026 (CM-014 ergänzt; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
 
 ## Verbindliche Entscheidungen
 
 - Nur lokale KI-Inferenz; keine kostenpflichtigen KI-APIs. Gegenwärtig keine eigene Trainingspipeline.
 - Mac-Pfad: neue Rankings zunächst nur zum Vergleich. Ausnahme CM-012: eigenständiger Windows-Live-Pfad mit automatischer Veröffentlichung geeigneter Highlights, ausdrücklich beauftragt am 20.11.2026.
-- Bestehender Mac-Pfad: vier Streamer im GTA-6-Profil, sieben Stunden Aktualität, Top fünf pro Streamer, Pakete bis fünf mit mindestens 60 Minuten Pause. Windows-CM-012 besitzt eigene Recorder, Daten und Uploadqueue; keine geräteübergreifende Koordination.
+- Aktueller Mac-Auftrag: Papaplatte, letzte sieben Tage, Top zehn nach Twitch-Aufrufen, bis zu drei Shorts pro Stunde, keine Telegram-Freigabe. Das frühere GTA-6-Profil ist historisch; aktuelle Betreiber-Einstellungen vor Änderungen prüfen. Windows-CM-012 besitzt eigene Recorder, Daten und Uploadqueue; keine geräteübergreifende Koordination.
 - Subjektives Feedback, technische Defekte, Modellvorschläge und Plattform-Performance getrennt speichern und anzeigen.
 - Keine Behauptung „Shadowban“, „viral“ oder „besserer Schnitt“ allein aus niedrigen/hohen Views.
 - Keine echten Uploads, Kontoverbindungen oder Löschungen zur Entwicklung. Synthetischer Modus und Mock-APIs; reale Abnahme durch den Betreiber separat.
@@ -33,8 +33,11 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 | CM-009 | P2 | Betrieb, Wiederaufnahme und Diagnose | M | CM-000 | Offen |
 | CM-010 | P2 | Speicherverwaltung und Sicherung | M | CM-003, CM-009 | Offen |
 | CM-012 | P1 | Windows-Live-Highlights mit eigenem Dashboard und Upload | L | CM-000 | Spezifikation aktualisiert |
+| CM-014 | P1 | Studio-Dashboard, mehrere YouTube-Verbindungen und Veröffentlichungsplan | L | CM-000 | In Arbeit |
 
-**Neue Priorität des Betreibers vom 20.11.2026: CM-012 (siehe unten), nach Korrektur des offenen PR #1. CM-001 bleibt im Backlog.**
+**Aktueller Auftrag vom 30.11.2026: CM-014. Übergabe: [CODEX.md](CODEX.md), Details: [docs/STUDIO.md](docs/STUDIO.md). Live-Abnahme und Deployment sind noch nicht durch diese Dokumentation bestätigt.**
+
+**Historische Priorität des Betreibers vom 20.11.2026: CM-012 (siehe unten), nach Korrektur des offenen PR #1. CM-001 bleibt im Backlog.**
 
 **Bisheriger nächster Auftrag: CM-001. Die Basisauslieferung CM-000 ist geprüft und auf main veröffentlicht.** CM-003 kann danach vor CM-002 vorgezogen werden, falls keine echte Analytics-Abnahme möglich ist; Mock-Implementierung von CM-001 bleibt dennoch abschließbar. Konto-Abnahme als „Nicht verifiziert“ markieren.
 
@@ -233,3 +236,16 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 6. Zwei-Stream-Probelauf: CPU/RAM, Pufferverbrauch, Verarbeitungsdauer und Warteschlangenwachstum messen. Speicherlimit, fehlende Segmente und Prozessabsturz testen. Tatsächliche Windows-/Live-/Konto-Abnahme getrennt von Mock-Belegen dokumentieren.
 
 **Lieferung:** Bestehende CM-012-A/B/C-PRs an diese Vorgaben anpassen: A = Windows-Recorder und Chat, B = Schnitt/Eignung, C = eigenes Dashboard und getrennte Windows-Uploader. Nach überprüfbarer Implementierung und lokaler Kontoeinrichtung soll die Windows-App unabhängig vom Mac arbeiten. Keine Installation oder Aktivierung der Live-Überwachung auf dem Mac.
+
+
+## CM-014 – Studio-Dashboard und mehrere YouTube-Verbindungen
+
+**Status:** In Arbeit. **Branch:** `task/CM-014-channel-studio`.
+
+**Problem:** Kontoanmeldung, Zielkanal und Veröffentlichungszeit sind für den Betreiber schwer zu überblicken. Zusätzliche Kanäle sollen ohne wiederholte OAuth-Projekteinrichtung verbunden werden können. Wartende Clips dürfen bei einem Konto-Wechsel niemals unbeabsichtigt auf einem anderen Kanal erscheinen.
+
+**Umfang:** getrennte lokale Kanalverbindungen, ausdrücklich aktiver Zielkanal, sichere Zielbindung der Jobs, breites Dashboard mit Vorschauen und verständlicher Veröffentlichungsübersicht; [AGENTS.md](AGENTS.md) und [CODEX.md](CODEX.md) als dauerhafte Übergabe. Ein aktiver Veröffentlichungsbereich in dieser Ausbaustufe, kein behaupteter paralleler Mehrkanalbetrieb.
+
+**Abnahme:** synthetische Tests für Migration, Token-Isolation, sicheren Wechsel und Zielbindung; sichtbare Fehler bei fehlendem Zugang; Kalenderzeiten als Schätzung; bestehende Funktionen und Entwicklungs-Sperren erhalten. Vollständige Prüfliste in [docs/STUDIO.md](docs/STUDIO.md). Echte zweite Kontoanmeldung, Veröffentlichung und Deployment separat nachweisen.
+
+**Grenzen:** Google verlangt weiterhin die eigene Zustimmung. GitHub verwaltet Quellcode, nicht die YouTube-Kontoanmeldung. Ohne wachen, verbundenen Rechner gibt es keinen garantierten lokalen Stundentakt.

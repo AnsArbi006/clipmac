@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from datetime import datetime, timezone
 
 from clipmac.state import Store, DEFAULTS, atomic_json
 from clipmac.tiktok_schedule import next_pack
@@ -10,11 +11,11 @@ class MirrorTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name);self.store=Store(self.root/'queue.db')
-        self.cfg={**DEFAULTS,'publish_batch_size':5,'publish_batch_interval_minutes':60}
+        self.cfg={**DEFAULTS,'streamers':['aaa'],'publish_batch_size':5,'publish_batch_interval_minutes':60}
         for b in (1,2):
-            with self.store.db() as db:db.execute('INSERT INTO publish_batches VALUES (?,?,?)',(b,100,200))
+            with self.store.db() as db:db.execute('INSERT INTO publish_batches(id,created,finished) VALUES (?,?,?)',(b,100,200))
             for n in range(5):
-                cid=f'clip{b}{n}';self.store.add({'id':cid});self.store.update(cid,'published')
+                cid=f'clip{b}{n}';self.store.add({'id':cid,'streamer_login':'aaa','created_at':datetime.fromtimestamp(9000,timezone.utc).isoformat()});self.store.update(cid,'published')
                 with self.store.db() as db:db.execute('INSERT INTO publish_batch_items VALUES (?,?,?,?)',(b,n,cid,'aaa'))
         self.store.add({'id':'unrelated'});self.store.update('unrelated','published')
 

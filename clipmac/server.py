@@ -5,25 +5,24 @@ import subprocess
 import secrets as random_secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from socketserver import TCPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
 from .state import ROOT, RUNTIME, atomic_json
 from .engine import Engine
-from . import publisher
-from .tiktok_service import TikTokController
+from . import publisher, accounts
 from .environment import DEVELOPMENT, require_live
+from . import studio
+from .tiktok_service import TikTokController
+from .telegram_review import TelegramReviews
 
 
 class LocalHTTPServer(ThreadingHTTPServer):
     def server_bind(self):
-        # This server is loopback-only; reverse DNS is unnecessary and can stall
-        # startup on machines whose hostname resolver is unavailable.
-        TCPServer.server_bind(self)
+        import socketserver
+        socketserver.TCPServer.server_bind(self)
         self.server_name = "localhost"
         self.server_port = self.server_address[1]
-
 
 def serve(port=8768):
     RUNTIME.mkdir(parents=True, exist_ok=True)
@@ -34,8 +33,12 @@ def serve(port=8768):
         raise RuntimeError(f"ClipMac läuft schon: http://127.0.0.1:{port}")
     engine = Engine()
     tiktok = TikTokController(engine.store)
+    telegram = TelegramReviews(engine.store)
     csrf = random_secrets.token_urlsafe(32)
     auth_running = threading.Event()
+    auth_error = {"message": ""}
+    accounts.ensure_legacy()
+    engine.store.bind_unassigned(accounts.snapshot().get("active_id", ""))
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     class Handler(BaseHTTPRequestHandler):
@@ -64,7 +67,7 @@ def serve(port=8768):
             if path == "/":
                 html = (ROOT / "clipmac" / "ui.html").read_text().replace("__CSRF__", csrf)
                 if DEVELOPMENT:
-                    html = html.replace("<main>", '<main><p role="status" style="padding:16px;background:#294436;border-radius:12px">Entwicklungsmodus · Alle Daten sind synthetisch · Uploads und Kontoanmeldungen sind gesperrt</p>')
+                    html = html.replace("<body>", '<body><div role="status" style="padding:12px;background:#294436">Entwicklungsmodus · Alle Daten sind synthetisch · Uploads und Kontoanmeldungen gesperrt</div>')
                 return self.send(html.encode(), content_type="text/html; charset=utf-8")
             if DEVELOPMENT and path == "/dev-thumbnail.svg":
                 return self.send((ROOT / "clipmac" / "dev-thumbnail.svg").read_bytes(), content_type="image/svg+xml")
@@ -72,15 +75,22 @@ def serve(port=8768):
                 return self.send((ROOT / "clipmac" / "layout-preview.html").read_bytes(), content_type="text/html; charset=utf-8")
             if path == "/feedback-ui.js":
                 return self.send((ROOT / "clipmac" / "feedback-ui.js").read_bytes(), content_type="text/javascript; charset=utf-8")
-            if path in ("/learning-ui.js", "/learning.css", "/gallery.js", "/gallery.css", "/tiktok-ui.js", "/tiktok.css"):
+            if path in ("/studio.js", "/studio.css", "/learning-ui.js", "/learning.css", "/gallery.js", "/gallery.css", "/tiktok-ui.js", "/tiktok.css"):
                 mime = "text/javascript; charset=utf-8" if path.endswith(".js") else "text/css; charset=utf-8"
                 return self.send((ROOT / "clipmac" / path[1:]).read_bytes(), content_type=mime)
             if path == "/api/learning/export":
                 from .learning import learning_export
                 return self.send(learning_export(engine.store))
-            if path == "/api/state":
-                return self.send({**engine.snapshot(), "auth_running": auth_running.is_set(),
-                                  "development": DEVELOPMENT,
+            if path == "/api/telegram/state":
+                return self.send(telegram.snapshot())
+            if path == "/telegram-ui.js":
+                return self.send((ROOT / "clipmac" / "telegram-ui.js").read_bytes(), content_type="text/javascript")
+            if path in {"/api/state", "/api/studio"}:
+                state = engine.snapshot()
+                studio_state = studio.snapshot(state)
+                return self.send({**state, "studio": studio_state, "development": DEVELOPMENT,
+                                  "auth_running": auth_running.is_set(), "auth_error": auth_error["message"],
+                                  "youtube_connected": any(a["active"] and a["connected"] for a in studio_state["accounts"]["items"]),
                                   "demo_ready": (RUNTIME / "demo" / "final.mp4").exists()})
             if path == "/api/tiktok/state":
                 try:
@@ -153,10 +163,22 @@ def serve(port=8768):
                     raise ValueError("Ungültige Anfragegröße")
                 body = json.loads(self.rfile.read(length))
                 path = urlparse(self.path).path
-                if path in {"/api/twitch", "/api/youtube-client", "/api/youtube-connect",
-                            "/api/reconcile"}:
-                    require_live("Kontozugriff")
-                if path == "/api/tiktok/start":
+                if DEVELOPMENT and path not in {"/api/settings", "/api/report", "/api/report-withdraw", "/api/rating", "/api/pause", "/api/skip"}:
+                    require_live("Kontozugriff oder Automatik")
+                if path == "/api/accounts/activate":
+                    if engine.active.is_set() or auth_running.is_set():
+                        raise ValueError("Bitte die Automatik pausieren und laufende Anmeldung abschließen.")
+                    with engine.auth_lock:
+                        if any(j["status"] in {"uploading", "upload_unknown", "editing", "downloading"} for j in engine.store.rows()):
+                            raise ValueError("Laufende Verarbeitung oder unklaren Upload zuerst abschließen lassen.")
+                        engine.store.bind_unassigned(accounts.snapshot().get("active_id", ""))
+                        accounts.activate(body.get("channel_id"))
+                        engine.store.bind_unassigned(body.get("channel_id"))
+                        engine.last_scan = 0
+                    engine.store.log("Aktiver YouTube-Kanal gewechselt. Vorhandene Clips behalten ihren Zielkanal.")
+                elif path == "/api/telegram/configure":
+                    return self.send(telegram.configure(body.get("token")))
+                elif path == "/api/tiktok/start":
                     tiktok.start("upload")
                 elif path == "/api/tiktok/stop":
                     tiktok.stop()
@@ -187,18 +209,20 @@ def serve(port=8768):
                         raise ValueError("Anmeldung läuft bereits.")
                     publisher.save_client(body)
                 elif path == "/api/youtube-connect":
-                    if engine.active.is_set():
-                        raise ValueError("Bitte vor einem Kanalwechsel die Automatik pausieren.")
                     if auth_running.is_set():
                         raise ValueError("Anmeldung läuft bereits im Browser.")
+                    engine.pause()
+                    auth_error["message"] = ""
                     auth_running.set()
                     def auth():
                         try:
                             with engine.auth_lock:
                                 title = publisher.connect()
-                            engine.store.log(f"YouTube verbunden: {title}")
+                            engine.store.bind_unassigned(accounts.snapshot().get("active_id", ""))
+                            engine.store.log(f"YouTube verbunden: {title}. Automatik bleibt zur Kontrolle pausiert.")
                         except Exception as exc:
-                            engine.store.log(f"Google-Anmeldung: {str(exc)[:400]}")
+                            auth_error["message"] = "Google-Anmeldung nicht abgeschlossen. Erneut verbinden oder Kontoeinrichtung prüfen."
+                            engine.store.log(auth_error["message"])
                         finally:
                             auth_running.clear()
                     threading.Thread(target=auth, daemon=True).start()
@@ -223,22 +247,24 @@ def serve(port=8768):
 
     httpd = LocalHTTPServer(("127.0.0.1", port), Handler)
     sleep_guard = None
-    if not DEVELOPMENT and Path("/usr/bin/caffeinate").is_file():
+    if not DEVELOPMENT:
         sleep_guard = subprocess.Popen(["/usr/bin/caffeinate", "-i", "-w", str(os.getpid())])
-    engine.launch()
-    tiktok.launch()
+        engine.launch()
+        tiktok.launch()
+        telegram.launch()
     engine.store.log(f"ClipMac bereit: http://127.0.0.1:{port} – Automatik ist pausiert.")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        telegram.stop.set()
         tiktok.stop()
         tiktok.shutdown.set()
         engine.pause()
         engine.shutdown.set()
         httpd.server_close()
-        if sleep_guard is not None:
+        if sleep_guard:
             sleep_guard.terminate()
 
 

@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from clipmac.state import DEFAULTS, Store
@@ -13,10 +14,12 @@ class PackTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.store = Store(Path(self.tmp.name) / 'queue.db')
         self.cfg = {**DEFAULTS, 'streamers': ['aaa', 'bbb', 'ccc', 'ddd'],
-                    'publish_batch_size': 5, 'publish_batch_interval_minutes': 60}
+                    'publish_batch_size': 5, 'publish_batch_interval_minutes': 60, 'telegram_approval_required': False}
+        approval = patch('clipmac.telegram_review.settings', return_value=self.cfg)
+        approval.start(); self.addCleanup(approval.stop)
         for login in self.cfg['streamers']:
             for n in range(5):
-                self.store.add({'id': f'{login}{n}', 'streamer_login': login, 'view_count': 100-n})
+                self.store.add({'id': f'{login}{n}', 'streamer_login': login, 'view_count': 100-n, 'created_at': datetime.fromtimestamp(900,timezone.utc).isoformat()})
                 self.store.update(f'{login}{n}', 'ready')
 
     def publish(self, now):
@@ -33,15 +36,17 @@ class PackTests(unittest.TestCase):
         self.assertEqual([self.publish(4604+n) for n in range(5)], ['bbb','ccc','ddd','aaa','bbb'])
         self.assertEqual(batch_snapshot(self.store, self.cfg)['next_batch_at'], 8208)
 
-    def test_slow_streamer_keeps_its_place_and_report_blocks_it(self):
+    def test_unfinished_and_reported_clips_do_not_block_ready_members(self):
         self.store.update('bbb0', 'editing')
         self.assertEqual(self.publish(1000), 'aaa')
-        self.assertIsNone(self.store.ready_to_publish(1001, 0, self.cfg))
-        self.store.update('bbb0', 'ready')
-        report = self.store.add_report('bbb0', 'Die Kamera fehlt', None, self.cfg)
-        self.assertIsNone(self.store.ready_to_publish(1002, 0, self.cfg))
+        # The unfinished top clip did not reserve a slot; the next ready clip did.
+        selected = self.store.ready_to_publish(1001, 0, self.cfg)
+        self.assertEqual(selected['id'], 'bbb1')
+        report = self.store.add_report('bbb1', 'Die Kamera fehlt', None, self.cfg)
+        self.assertEqual(self.publish(1002), 'ccc')
         self.store.withdraw_report(report)
         self.assertEqual(self.publish(1003), 'bbb')
+        self.assertEqual(self.store.get('bbb0')['status'], 'editing')
 
     def test_unknown_or_quota_blocks_remaining_pack(self):
         self.publish(1000)

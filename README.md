@@ -6,6 +6,16 @@ Lokale Twitch-zu-Shorts-Pipeline für macOS: Clips auswählen, Stille kürzen, H
 
 **Nächster Entwickler:** [Aufgaben.md](Aufgaben.md) → [Startauftrag](docs/STARTAUFTRAG.md) → [AGENTS.md](AGENTS.md).
 
+## ClipMac Studio (CM-014)
+
+Das Studio ergänzt gespeicherte YouTube-Kanäle, eine ausdrückliche Auswahl des aktiven Ziels und einen Veröffentlichungsplan mit Vorschauen, Schätzzeiten und Wartegründen. Ein bestehender OAuth-Client kann für weitere Google-Anmeldungen wiederverwendet werden. Bereits eingeplante Videos behalten ihren Zielkanal; momentan arbeitet ein Ziel zur Zeit, keine unabhängigen parallelen Kanal-Worker.
+
+- Bedienung und Grenzen: [Studio](docs/STUDIO.md)
+- Einstieg für weitere Codex-Chats: [CODEX.md](CODEX.md)
+- Betriebs- und Sicherheitsregeln: [AGENTS.md](AGENTS.md)
+
+Die Konten werden nur lokal gespeichert und sind nicht Bestandteil dieses Repositories. Die einmalige Google-OAuth-Grundeinrichtung bleibt erforderlich. Kalenderzeiten sind Prognosen, keine garantierten Veröffentlichungen.
+
 ## Schnellstart für Entwicklung (ohne Konten)
 
 Voraussetzungen: Git, macOS und Python **3.10–3.12** (CI: 3.11). Ein unversioniertes `python3` kann eine andere Version sein. Untertiteltests verwenden die mit macOS gelieferte Schrift Arial Bold. Für JavaScript-Prüfungen zusätzlich Node.js 22.

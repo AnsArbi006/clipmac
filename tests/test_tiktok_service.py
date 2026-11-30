@@ -2,10 +2,11 @@ import json
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from clipmac.state import atomic_json
+from clipmac.state import atomic_json, DEFAULTS
 from clipmac.tiktok_service import TikTokController, recover_before_post
 
 
@@ -16,18 +17,19 @@ class ControllerTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.video = self.root / 'final.mp4'
         self.video.write_bytes(b'test')
-        policy_patch = patch("clipmac.state.settings", return_value={})
+        self.cfg = {**DEFAULTS, "streamers": ["demo_creator"], "lookback_hours": 2, "telegram_approval_required": False, "require_split_facecam": False}
+        policy_patch = patch("clipmac.state.settings", return_value=self.cfg)
         policy_patch.start()
         self.addCleanup(policy_patch.stop)
         self.store = MagicMock()
-        self.store.rows.return_value = [{'id':'clip1','status':'ready','result':{'file':str(self.video),'metadata':{'title':'Clip'}},'clip':{}}]
+        self.store.rows.return_value = [{'id':'clip1','status':'ready','result':{'file':str(self.video),'metadata':{'title':'Clip'}},'clip':{'streamer_login':'demo_creator','created_at':datetime.now(timezone.utc).isoformat()}}]
         self.store.report_rows.return_value = []
         self.store.rating_rows.return_value = []
-        atomic_json(self.root / 'account.json', {'account':'demo.clips'})
+        atomic_json(self.root / 'account.json', {'account':'goffy.clips'})
         self.controller = TikTokController(self.store, self.root, [sys.executable, '-m', 'fake_worker'])
 
     def receipt(self, status, stage):
-        p = self.root / 'demo.clips/clip1.json'
+        p = self.root / 'goffy.clips/clip1.json'
         atomic_json(p, {'status':status,'stage':stage})
         return p
 
@@ -51,10 +53,10 @@ class ControllerTests(unittest.TestCase):
 
     def test_only_pre_submission_record_is_recoverable(self):
         p=self.receipt('upload_unknown','preparing_form')
-        recover_before_post(self.root,'demo.clips')
+        recover_before_post(self.root,'goffy.clips')
         self.assertEqual(json.loads(p.read_text())['status'],'cancelled_before_post')
         p=self.receipt('upload_unknown','submit_started')
-        recover_before_post(self.root,'demo.clips')
+        recover_before_post(self.root,'goffy.clips')
         self.assertEqual(json.loads(p.read_text())['status'],'upload_unknown')
         with patch('clipmac.tiktok_service.subprocess.Popen') as spawn:
             with self.assertRaises(ValueError): self.controller.start()
@@ -81,11 +83,11 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.snapshot()['ready'],0)
 
     def test_category_filter_excludes_legacy_published_clips(self):
-        with patch('clipmac.state.settings', return_value={'required_game_id':'1867279146'}):
+        with patch('clipmac.state.settings', return_value={**self.cfg,'required_game_id':'1867279146'}):
             self.assertEqual(self.controller.snapshot()['ready'], 0)
 
     def test_hourly_wait_is_stoppable_and_does_not_open_browser(self):
-        with patch('clipmac.state.settings',return_value={'publish_batch_size':5}), \
+        with patch('clipmac.state.settings',return_value={**self.cfg,'publish_batch_size':5}), \
                 patch('clipmac.tiktok_schedule.next_pack',return_value={'ids':[],'next_at':9999999999,'blocked':False}), \
                 patch('clipmac.tiktok_service.subprocess.Popen') as spawn:
             self.controller.start()

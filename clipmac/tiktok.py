@@ -97,11 +97,16 @@ def clip_payload(clip_id):
     if not row or row[1] not in ("ready", "published") or hold or (rating and rating[0] == "bad"):
         raise ValueError("Clip nicht fertig, negativ bewertet oder durch Fehlermeldung gesperrt.")
     from .state import settings
-    from .content_policy import rejection_reason
+    from .content_policy import facecam_reason, rejection_reason
     reason = rejection_reason(json.loads(row[2]), settings())
     if reason:
         raise ValueError(reason)
     result = json.loads(row[0])
+    from .telegram_review import require_approval
+    require_approval(result)
+    reason = facecam_reason(result.get("render"), settings())
+    if reason:
+        raise ValueError(reason)
     file = Path(result["file"]).resolve()
     expected = (RUNTIME / "clips" / clip_id / "final.mp4").resolve()
     if file != expected or not file.is_file():

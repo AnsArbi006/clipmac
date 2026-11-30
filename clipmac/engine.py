@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .state import RUNTIME, Store, secrets, select_clips, settings
 from . import media, publisher
-from .environment import require_live
+from .environment import DEVELOPMENT, require_live
 
 
 class Engine:
@@ -26,14 +26,36 @@ class Engine:
         self.publish_stage = ""
         self.lock = threading.Lock()
         self.auth_lock = threading.Lock()
+        self.worker_errors = {}
+        self.last_reconcile = 0
 
     def launch(self):
-        threading.Thread(target=self._process_loop, daemon=True).start()
-        threading.Thread(target=self._publish_loop, daemon=True).start()
-        threading.Thread(target=self._feedback_loop, daemon=True).start()
-        threading.Thread(target=self._performance_loop, daemon=True).start()
+        if DEVELOPMENT:
+            return
+        for name, work in (("Suche/Schnitt", self._process_loop), ("Upload", self._publish_loop),
+                           ("Feedback", self._feedback_loop), ("Statistik", self._performance_loop)):
+            threading.Thread(target=self._supervise, args=(name, work), daemon=True).start()
+
+    def _supervise(self, name, work):
+        while not self.shutdown.is_set():
+            try:
+                with self.store.db() as db:
+                    db.execute("SELECT 1").fetchone()
+                self.worker_errors.pop(name, None)
+                work()
+                if not self.shutdown.is_set():
+                    raise RuntimeError("Hintergrundprozess unerwartet beendet")
+            except Exception as exc:
+                self.worker_errors[name] = type(exc).__name__
+                try:
+                    self.store.log(f"{name} unterbrochen ({type(exc).__name__}); neuer Versuch in 15 Sekunden.")
+                except Exception:
+                    pass  # A broken logging DB must not kill the recovery worker.
+                self.shutdown.wait(15)
 
     def _performance_loop(self):
+        if DEVELOPMENT:
+            return
         from .learning import collect_performance
         while not self.shutdown.is_set():
             cfg = settings()
@@ -42,6 +64,7 @@ class Engine:
                     self.store.capture_learning_context(job)
             schedule = {r["clip_id"]: r for r in self.store.performance_sync_rows()}
             due = [j for j in self.store.rows("published") if j["youtube_id"] and j["published"]
+                   and j.get("target_channel_id", "") in ("", cfg["channel_id"])
                    and schedule.get(j["id"], {}).get("next_check", 0) <= time.time()]
             if cfg["channel_id"] and due:
                 try:
@@ -77,7 +100,7 @@ class Engine:
             self.shutdown.wait(2)
 
     def start(self):
-        require_live("Produktive Automatik")
+        require_live("Automatische Veröffentlichung")
         creds = secrets()
         if not creds.get("client_id") or not creds.get("client_secret"):
             raise ValueError("Bitte zuerst den Twitch-Zugang eintragen.")
@@ -127,7 +150,9 @@ class Engine:
         added = 0
         for clip in selected:
             clip["game_name"] = games.get(clip.get("game_id"), "")
-            added += self.store.add(clip)
+            if settings().get("channel_id", "") != cfg.get("channel_id", ""):
+                break
+            added += self.store.add(clip, target_channel_id=cfg.get("channel_id", ""))
         for login in summary:
             summary[login]["matching"] = sum(c["streamer_login"] == login and
                 (not cfg.get("required_game_id") or c.get("game_id") == cfg["required_game_id"])
@@ -139,17 +164,23 @@ class Engine:
                 "scope": scope, "channels": summary, "added": added}
 
     def hold_ineligible(self, cfg=None):
-        from .content_policy import rejection_reason
+        from .content_policy import facecam_reason, rejection_reason
         cfg = cfg or settings()
         for job in self.store.rows():
+            if (job.get("target_channel_id") or "") not in ("", cfg.get("channel_id", "")):
+                continue
             if job["status"] not in {"queued", "ready", "failed"}:
                 continue
             reason = rejection_reason(job["clip"], cfg)
+            if not reason and job["status"] == "ready":
+                reason = facecam_reason(job["result"].get("render"), cfg)
             if reason and self.store.transition(job["id"], job["status"], "policy_blocked"):
                 self.store.update(job["id"], "policy_blocked", error=reason)
 
     def process_one(self, job):
-        from .content_policy import rejection_reason
+        if (job.get("target_channel_id") or "") not in ("", settings().get("channel_id", "")):
+            return
+        from .content_policy import facecam_reason, rejection_reason
         reason = rejection_reason(job["clip"], settings())
         if reason:
             if self.store.transition(job["id"], "queued", "policy_blocked"):
@@ -188,7 +219,7 @@ class Engine:
                 self.last_scan = time.time()
             if not self.active.is_set():
                 continue
-            jobs = self.store.rows("queued")
+            jobs = [j for j in self.store.rows("queued") if (j.get("target_channel_id") or "") in ("", cfg.get("channel_id", ""))]
             if jobs:
                 self.process_one(jobs[0])
             else:
@@ -203,13 +234,27 @@ class Engine:
         job = self.store.ready_to_publish(time.time(), cfg["publish_interval_minutes"], cfg)
         if not job:
             return
+        if (job.get("target_channel_id") or "") not in ("", cfg["channel_id"]):
+            return
+        from .telegram_review import approved
+        if not approved(job["result"], self.store):
+            return
+        video = Path(job["result"].get("file", ""))
+        if not video.is_file():
+            if self.store.transition(job["id"], "ready", "queued"):
+                self.store.update(job["id"], "queued", result={}, error="Lokale Videodatei fehlt; Clip wird neu verarbeitet.")
+                self.store.log("Fehlende Videodatei: erneute Verarbeitung statt Upload gestartet.")
+            return
+        with video.open("rb") as check:
+            if not check.read(1):
+                raise RuntimeError("Lokale Videodatei ist leer; Upload angehalten.")
         # Authenticate and verify destination before reserving an upload.
         with self.auth_lock:
             service = publisher.service_for_channel(cfg["channel_id"])
-        if not self.active.is_set():
+        if not self.active.is_set() or settings().get("channel_id") != cfg["channel_id"]:
             return
-        from .content_policy import rejection_reason
-        reason = rejection_reason(job["clip"], settings())
+        from .content_policy import facecam_reason, rejection_reason
+        reason = rejection_reason(job["clip"], settings()) or facecam_reason(job["result"].get("render"), settings())
         if reason:
             if self.store.transition(job["id"], "ready", "policy_blocked"):
                 self.store.update(job["id"], "policy_blocked", error=reason)
@@ -247,11 +292,41 @@ class Engine:
         finally:
             self.publish_stage = ""
 
+    def reconcile_unknown_uploads(self):
+        unknown = self.store.rows("upload_unknown")
+        if not unknown:
+            return
+        self.publish_stage = "Unklarer Upload: vorhandene YouTube-Videos werden geprüft."
+        if time.time() - self.last_reconcile < 300:
+            return
+        self.last_reconcile = time.time()
+        cfg = settings()
+        with self.auth_lock:
+            for job in unknown:
+                owner = job.get("target_channel_id") or cfg["channel_id"]
+                service = publisher.service_for_channel(owner)
+                match = publisher.find_confirmed_upload(service, job)
+                if not match:
+                    self.publish_stage = "Upload blockiert: bisher kein eindeutig zuordenbarer YouTube-Empfang. Automatische Prüfung alle 5 Minuten."
+                    continue
+                status = "published" if match["privacy"] == "public" else "uploaded_private"
+                from .state import atomic_json
+                atomic_json(RUNTIME / "clips" / job["id"] / "youtube_receipt.json",
+                            {"video_id": match["id"], "published": match["published"],
+                             "channel_id": owner, "status": status})
+                self.store.update(job["id"], status, youtube_id=match["id"], published=match["published"], error="")
+                self.store.log(f"Vorhandenen YouTube-Upload automatisch bestätigt: {match['id']}")
+        if not self.store.rows("upload_unknown"):
+            self.publish_stage = ""
+
     def _publish_loop(self):
         while not self.shutdown.is_set():
             try:
+                if self.active.is_set():
+                    self.reconcile_unknown_uploads()
                 self.publish_one()
             except Exception as exc:
+                self.publish_stage = f"Upload blockiert: {str(exc)[:300]}"
                 self.store.log(f"YouTube noch nicht bereit: {str(exc)[:300]}")
                 self.shutdown.wait(55)
             self.shutdown.wait(5)
@@ -285,7 +360,7 @@ class Engine:
         from .learning import dashboard_learning
         reports = [{k: v for k, v in report.items() if k != "snapshot"} for report in self.store.report_rows()]
         return {"settings": cfg, "active": self.active.is_set(), "stage": self.stage,
-                "reports": reports,
+                "reports": reports, "worker_errors": dict(self.worker_errors),
                 "learning": dashboard_learning(self.store),
                 "publish_stage": self.publish_stage, "last_scan": self.last_scan,
                 "upload_blocked_until": self.store.upload_blocked_until(),
