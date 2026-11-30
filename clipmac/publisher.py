@@ -112,7 +112,7 @@ def upload_body(metadata):
     return {
         "snippet": {"title": metadata["title"][:100], "description": metadata["description"][:4900],
                     "tags": metadata["tags"], "categoryId": "24", "defaultLanguage": "de"},
-        "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False},
+        "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": metadata.get("made_for_kids", False) is True},
     }
 
 

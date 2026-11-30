@@ -1,0 +1,141 @@
+"""Channel workflows. Dashboard selection never changes another channel's rules."""
+from __future__ import annotations
+
+import json
+import re
+import string
+import threading
+from copy import deepcopy
+
+from . import accounts
+from .state import RUNTIME, atomic_json, settings
+
+_LOCK = threading.RLock()
+FIELDS = {
+    'enabled', 'streamers', 'lookback_hours', 'top_per_streamer', 'selection_scope',
+    'publish_enabled', 'publish_interval_minutes', 'publish_batch_size',
+    'publish_batch_interval_minutes', 'poll_minutes', 'facecam', 'facecam_share',
+    'require_split_facecam', 'description_template', 'made_for_kids', 'content_type',
+}
+
+
+def _read():
+    path = RUNTIME / 'channel_profiles.json'
+    data = json.loads(path.read_text()) if path.exists() else {'version': 1, 'profiles': {}}
+    if data.get('version') != 1 or not isinstance(data.get('profiles'), dict):
+        raise RuntimeError('Kanalprofile sind ungültig. Bitte die lokale Sicherung prüfen.')
+    return data
+
+
+def _seed():
+    """Migrate existing behavior once; subsequently added channels start disabled."""
+    data = _read()
+    cfg = settings()
+    available = accounts.snapshot()
+    changed = False
+    for account in available['items']:
+        channel_id = account['id']
+        if channel_id in data['profiles']:
+            continue
+        initial = not data['profiles'] and channel_id == cfg.get('channel_id')
+        value = {key: deepcopy(cfg[key]) for key in FIELDS if key in cfg}
+        value.update(channel_id=channel_id, enabled=initial, description_template='',
+                     made_for_kids=False, content_type='clips')
+        if not initial:
+            value['streamers'] = []
+        data['profiles'][channel_id] = value
+        changed = True
+    if changed:
+        atomic_json(RUNTIME / 'channel_profiles.json', data, private=True)
+    return data, available
+
+
+def list_profiles():
+    with _LOCK:
+        data, available = _seed()
+        result = []
+        for account in available['items']:
+            value = deepcopy(data['profiles'][account['id']])
+            value.update(channel_title=account['title'], connected=account['connected'])
+            result.append(value)
+        return result
+
+
+def _validate(changes):
+    if not isinstance(changes, dict) or not changes.keys() <= FIELDS:
+        raise ValueError('Unbekanntes Profilfeld.')
+    result = deepcopy(changes)
+    for key in {'enabled', 'publish_enabled', 'facecam', 'require_split_facecam', 'made_for_kids'} & changes.keys():
+        if type(changes[key]) is not bool:
+            raise ValueError(f'{key}: Bitte Ja oder Nein auswählen.')
+    for key, low, high in [('lookback_hours',1,720), ('top_per_streamer',1,20),
+                         ('publish_interval_minutes',0,1440), ('publish_batch_size',1,20),
+                         ('publish_batch_interval_minutes',1,1440), ('poll_minutes',1,1440)]:
+        if key in changes and (type(changes[key]) is not int or not low <= changes[key] <= high):
+            raise ValueError(f'{key}: Ganze Zahl zwischen {low} und {high} erforderlich.')
+    if 'streamers' in changes:
+        names = changes['streamers']
+        if not isinstance(names, list) or len(names) > 30 or any(not isinstance(n,str) for n in names):
+            raise ValueError('Bitte höchstens 30 Twitch-Namen als Liste angeben.')
+        result['streamers'] = list(dict.fromkeys(n.strip().lower() for n in names))
+        if any(not re.fullmatch(r'[a-z0-9_]{3,25}',n) for n in result['streamers']):
+            raise ValueError('Ungültiger Twitch-Kanalname.')
+    if 'selection_scope' in changes and changes['selection_scope'] not in {'global','per_streamer'}:
+        raise ValueError('Ungültige Clip-Auswahl.')
+    if 'content_type' in changes and changes['content_type'] not in {'clips','kids','black_stories'}:
+        raise ValueError('Unbekannte Kanalart.')
+    if 'facecam_share' in changes and (type(changes['facecam_share']) not in (int,float) or changes['facecam_share'] not in (1/3,0.5)):
+        raise ValueError('Facecam-Anteil muss ein Drittel oder die Hälfte sein.')
+    if 'description_template' in changes:
+        template = changes['description_template']
+        if not isinstance(template,str) or len(template)>4900:
+            raise ValueError('Beschreibungsvorlage darf höchstens 4900 Zeichen enthalten.')
+        try:
+            for _,name,spec,conversion in string.Formatter().parse(template):
+                if name is not None and (name not in {'title','streamer','hashtags'} or spec or conversion):
+                    raise ValueError('Nur {title}, {streamer} und {hashtags} sind als Platzhalter erlaubt.')
+        except ValueError:
+            raise ValueError('Ungültige Beschreibungsvorlage. Erlaubt: {title}, {streamer}, {hashtags}.')
+    return result
+
+
+def save(channel_id, changes):
+    changes = _validate(changes)
+    with _LOCK:
+        data, available = _seed()
+        if channel_id not in {a['id'] for a in available['items']}:
+            raise ValueError('Diesen YouTube-Kanal bitte zuerst verbinden.')
+        data['profiles'][channel_id].update(changes)
+        atomic_json(RUNTIME / 'channel_profiles.json', data, private=True)
+    return next(p for p in list_profiles() if p['channel_id'] == channel_id)
+
+
+def config_for(channel_id):
+    """Return effective rules even if disabled; callers must respect enabled."""
+    profile = next((p for p in list_profiles() if p['channel_id'] == channel_id), None)
+    return {**settings(), **profile} if profile else None
+
+
+def configs():
+    base = settings()
+    return [{**base, **p} for p in list_profiles() if p.get('enabled') and p.get('connected')]
+
+
+def apply_metadata(result, cfg, clip):
+    result = deepcopy(result)
+    metadata = result.setdefault('metadata', {})
+    metadata['made_for_kids'] = bool(cfg.get('made_for_kids', False))
+    template = cfg.get('description_template', '')
+    if template:
+        hashtags = ' '.join(re.findall(r'#[\w]+', metadata.get('description','')))
+        metadata['description'] = template.format(title=metadata.get('title',''),
+            streamer=clip.get('broadcaster_name',''), hashtags=hashtags)[:4900]
+    return result
+
+
+def sync_selected(cfg):
+    """Keep the legacy settings editor scoped to the selected channel only."""
+    channel_id = cfg.get('channel_id')
+    if channel_id and any(p['channel_id'] == channel_id for p in list_profiles()):
+        return save(channel_id, {k: deepcopy(v) for k,v in cfg.items() if k in FIELDS and k != 'enabled'})
+    return None

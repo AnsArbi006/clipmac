@@ -35,6 +35,8 @@ def build_plan(state, account_state, now=None):
             reason = job.get('error') or 'Verarbeitung fehlgeschlagen'
         elif job['status'] == 'uploading':
             reason = 'Upload läuft'
+        elif cfg.get('connected') is False:
+            reason = 'Google-Anmeldung für diesen Kanal fehlt'
         elif not state.get('active') or not cfg.get('publish_enabled'):
             reason = 'Automatik pausiert'
         elif unknown:
@@ -45,21 +47,44 @@ def build_plan(state, account_state, now=None):
             reason = rejection_reason(job['clip'],cfg)
         elif job['status'] != 'ready':
             reason = 'Zeit folgt nach erfolgreichem Schnitt und Prüfung'
-        elif facecam_reason(job['result'].get('render'),cfg):
+        elif not (job['clip'].get('source_kind') == 'manual_import' and job['result'].get('imported_final') is True) and facecam_reason(job['result'].get('render'),cfg):
             reason = 'Facecam-Prüfung erforderlich'
         else:
             estimate = next_at if ready_index < capacity else following + ((ready_index-capacity) // per_batch)*gap
+            estimate = max(estimate, job.get('not_before') or 0)
             ready_index += 1
             reason = 'Voraussichtlich · abhängig von Verbindung, Prüfung und Uploaddauer'
         rows.append({'id':job['id'],'title':job['result'].get('metadata',{}).get('title') or job['clip'].get('title') or job['id'],
                      'streamer':job['clip'].get('broadcaster_name',''), 'thumbnail_url':job['clip'].get('thumbnail_url',''),
                      'status':job['status'],'target_channel_id':target,'target_channel_title':titles.get(target,cfg.get('channel_title') if target==active else target),
-                     'estimated_at':estimate,'reason':reason})
+                     'estimated_at':estimate,'not_before':job.get('not_before',0),'reason':reason})
     return {'items':rows,'next_window_at':next_at,'timezone':'Europe/Berlin','paused':not state.get('active'),
             'per_batch':per_batch,'interval_minutes':gap//60,'estimated':True}
 
 
-def snapshot(state):
-    from . import accounts
+def snapshot(state, store=None):
+    from . import accounts, profiles
+    from .reports import daily_report
     account_state = accounts.snapshot()
-    return {'accounts':account_state, 'plan':build_plan(state,account_state)}
+    channel_profiles = profiles.list_profiles()
+    if not store or not channel_profiles:
+        plan = build_plan(state, account_state)
+    else:
+        from .scheduling import batch_snapshot
+        plans = []
+        for profile in channel_profiles:
+            cfg = {**state['settings'], **profile, 'channel_id':profile['channel_id']}
+            cfg['channel_title'] = next((a['title'] for a in account_state['items'] if a['id']==cfg['channel_id']), cfg['channel_id'])
+            subset = {**state, 'settings':cfg,
+                      'active':state['active'] and profile.get('enabled',False) and profile.get('connected',False),
+                      'jobs':[j for j in state['jobs'] if (j.get('target_channel_id') or state['settings'].get('channel_id'))==cfg['channel_id']],
+                      'publish_batch':batch_snapshot(store,cfg),
+                      'upload_blocked_until':store.upload_blocked_until(cfg['channel_id']),
+                      'next_publish':store.next_publish(time.time(),cfg.get('publish_interval_minutes',0),cfg)}
+            plans.append(build_plan(subset,account_state))
+        plan = {'items':[row for p in plans for row in p['items']],
+                'next_window_at':min((p['next_window_at'] for p in plans),default=time.time()),
+                'timezone':'Europe/Berlin','paused':not state['active'],'estimated':True,
+                'per_batch':state['settings'].get('publish_batch_size',1),
+                'interval_minutes':state['settings'].get('publish_batch_interval_minutes',60)}
+    return {'accounts':account_state, 'profiles':channel_profiles, 'plan':plan, 'report':daily_report(state)}

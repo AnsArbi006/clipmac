@@ -1,6 +1,6 @@
 # ClipMac – Arbeitsaufträge für die Weiterentwicklung
 
-Stand: 30.11.2026 (CM-014 ergänzt; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
+Stand: 30.11.2026 (CM-014/CM-015 ergänzt; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
 
 ## Verbindliche Entscheidungen
 
@@ -33,9 +33,10 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 | CM-009 | P2 | Betrieb, Wiederaufnahme und Diagnose | M | CM-000 | Offen |
 | CM-010 | P2 | Speicherverwaltung und Sicherung | M | CM-003, CM-009 | Offen |
 | CM-012 | P1 | Windows-Live-Highlights mit eigenem Dashboard und Upload | L | CM-000 | Spezifikation aktualisiert |
-| CM-014 | P1 | Studio-Dashboard, mehrere YouTube-Verbindungen und Veröffentlichungsplan | L | CM-000 | In Arbeit |
+| CM-014 | P1 | Studio-Dashboard, mehrere YouTube-Verbindungen und Veröffentlichungsplan | L | CM-000 | Zur Prüfung |
+| CM-015 | P1 | Aktivierte Kanalprofile, Zielgruppenflag und fertige Lemo-MP4-Imports | L | CM-014 | Zur Prüfung |
 
-**Aktueller Auftrag vom 30.11.2026: CM-014. Übergabe: [CODEX.md](CODEX.md), Details: [docs/STUDIO.md](docs/STUDIO.md). Live-Abnahme und Deployment sind noch nicht durch diese Dokumentation bestätigt.**
+**Aktueller Auftrag vom 30.11.2026: CM-014/CM-015. Übergabe: [CODEX.md](CODEX.md), Details: [docs/STUDIO.md](docs/STUDIO.md). Lokales Deployment bestätigt; weitere echte Konten und Lemo-Export noch nicht live abgenommen.**
 
 **Historische Priorität des Betreibers vom 20.11.2026: CM-012 (siehe unten), nach Korrektur des offenen PR #1. CM-001 bleibt im Backlog.**
 
@@ -240,7 +241,7 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 
 ## CM-014 – Studio-Dashboard und mehrere YouTube-Verbindungen
 
-**Status:** In Arbeit. **Branch:** `task/CM-014-channel-studio`.
+**Status:** Zur Prüfung, [Draft-PR #6](https://github.com/AnsArbi006/clipmac/pull/6). **Branch:** `task/CM-014-channel-studio`.
 
 **Problem:** Kontoanmeldung, Zielkanal und Veröffentlichungszeit sind für den Betreiber schwer zu überblicken. Zusätzliche Kanäle sollen ohne wiederholte OAuth-Projekteinrichtung verbunden werden können. Wartende Clips dürfen bei einem Konto-Wechsel niemals unbeabsichtigt auf einem anderen Kanal erscheinen.
 
@@ -249,3 +250,14 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 **Abnahme:** synthetische Tests für Migration, Token-Isolation, sicheren Wechsel und Zielbindung; sichtbare Fehler bei fehlendem Zugang; Kalenderzeiten als Schätzung; bestehende Funktionen und Entwicklungs-Sperren erhalten. Vollständige Prüfliste in [docs/STUDIO.md](docs/STUDIO.md). Echte zweite Kontoanmeldung, Veröffentlichung und Deployment separat nachweisen.
 
 **Grenzen:** Google verlangt weiterhin die eigene Zustimmung. GitHub verwaltet Quellcode, nicht die YouTube-Kontoanmeldung. Ohne wachen, verbundenen Rechner gibt es keinen garantierten lokalen Stundentakt.
+
+
+## CM-015 – Kanalprofile und fertige Filme importieren
+
+**Status:** Zur Prüfung, [Draft-PR #7](https://github.com/AnsArbi006/clipmac/pull/7). Branch `task/CM-015-channel-workflows`, auf CM-014 aufgebaut. Lokal integriert und am 30.11.2026 bereitgestellt; 194 Tests ausgeführt, 8 übersprungen, keine Fehler. Ersetzt die Begrenzung auf einen laufenden Veröffentlichungsbereich.
+
+**Umfang:** Mehrere aktivierte Kanalprofile werden seriell bedient, getrennte Regeln und Beschreibungsvorlagen, eigenes `made_for_kids`-Flag, frühester Veröffentlichungszeitpunkt pro Job, Tagesübersicht und direkter MP4-Import mit explizitem Zielkanal. Neue Profile starten deaktiviert; der gewählte Dashboard-Kanal ist nicht die alleinige aktive Pipeline.
+
+**Lemo:** Quelle `lemomo-ai/lemo-opuscar` vom Nutzer bestätigt. Umgesetzt wird die Übergabe fertiger MP4-Dateien und ein lokales Importscript; keine Installation oder Ausführung des Generators, kein Exportordner-Watcher und keine automatische Inhaltserzeugung. Siehe [Lemo-Übergabe](docs/LEMO-HANDOFF.md). Echte zusätzliche Kids-/Black-Stories-Konten und eine tatsächliche Lemo-Exportdatei sind noch nicht verbunden beziehungsweise abgenommen.
+
+**Abnahme:** synthetische Mehrkanal-/Fehlerisolation, atomare Terminprüfung, aktuelles Zielgruppenflag am Upload, Größenlimit und eingeschränkter ffprobe-Aufruf, Deduplizierung je Zielkanal sowie Wiederherstellung fehlender noch nicht veröffentlichter Importdateien. Keine echten Konten oder Uploads allein durch UI-/Mock-Tests als verifiziert melden. Verifikationsstand und verbleibende echte Konto-/Lemo-Abnahme: [Studio](docs/STUDIO.md).

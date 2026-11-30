@@ -3,6 +3,10 @@ from datetime import datetime, timedelta, timezone
 
 
 def rejection_reason(clip, cfg, now=None):
+    # Only the validated raw-file importer creates this source kind. Twitch
+    # category, streamer and freshness filters do not apply to finished imports.
+    if clip.get("source_kind") == "manual_import":
+        return ""
     if cfg.get("required_game_name") and not cfg.get("required_game_id"):
         return "Spielkategorie noch nicht bestätigt."
     if cfg.get("required_game_id") and str(clip.get("game_id", "")) != cfg["required_game_id"]:

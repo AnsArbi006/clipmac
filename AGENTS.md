@@ -13,9 +13,13 @@ Lies zuerst [CODEX.md](CODEX.md), [README.md](README.md), den aktuellen Auftrag 
 ## Aktuelle Produktentscheidungen
 
 - Auftrag CM-014: einfaches Verbinden mehrerer YouTube-Kanäle, verständlicher Veröffentlichungsplan, breites Studio-Dashboard und dauerhafte Übergabedokumentation.
-- Das Studio verwaltet mehrere verbundene Kanäle; die erste Ausbaustufe hat einen aktiven Veröffentlichungsbereich. Parallel arbeitende, vollständig unabhängige Kanal-Pipelines nicht als implementiert behaupten.
+- CM-015 erweitert CM-014: mehrere aktivierte Kanalprofile werden abwechselnd von seriellen Verarbeitungs- und Upload-Workern bedient. Die ausgewählte Dashboard-Ansicht ist nicht die Liste der laufenden Profile. Keine parallele Videoverarbeitung oder beliebige Skalierung behaupten.
+- Neue Kanalprofile starten deaktiviert. Konten für Kids-/Black-Stories-Inhalte sind erst nach echter Google-Anmeldung verbunden; eine UI-Vorlage ist keine Kontoverbindung. Regeln, Beschreibungsvorlage und Zielgruppenflag sind kanalbezogen.
+- Fertige MP4-Dateien können gezielt einem verbundenen Kanal übergeben werden. Nur der geprüfte Importer darf `source_kind=manual_import` und `imported_final=True` setzen. Nur zusammen erlauben sie den Verzicht auf Twitch-Facecam-Prüfung; Twitch-Clips behalten die strenge Prüfung.
+- Das YouTube-Flag `made_for_kids` unmittelbar vor Upload aus dem aktuellen Zielprofil prüfen; Profiländerungen während eines Uploads nicht zulassen. Kanalart und rechtliche Einstufung nicht aus Videonamen erraten.
+- Lemo-Opuscar ist als Quelle bestätigt; integriert sind fertige MP4-Übergabe und lokales Importscript, nicht Generator-Ausführung oder -Installation. Details in [docs/LEMO-HANDOFF.md](docs/LEMO-HANDOFF.md).
 - Kanalzugänge getrennt speichern. Neue Anmeldung darf weder einen vorhandenen Zugang überschreiben noch wartende Videos unbemerkt auf einen anderen Kanal umleiten. Die Zielbindung eines Jobs muss vor dem Upload geprüft werden.
-- Kanalwechsel nur im sicheren, pausierten Zustand ohne laufenden Upload. Konto verbinden und Konto als Ziel aktivieren sind unterschiedliche Aktionen.
+- Wechsel des ausgewählten Kontos nur im sicheren, pausierten Zustand ohne laufenden Upload. Auswahl der Ansicht, Konto verbinden und Aktivierung eines Kanalprofils sind unterschiedliche Aktionen. Bereits an einen Kanal gebundene Jobs nie umleiten.
 - Zuletzt beauftragtes Produktionsprofil: nur Papaplatte, letzte sieben Tage, Top zehn nach Twitch-Aufrufen, bis zu drei Veröffentlichungen pro Stunde, keine Telegram-Freigabe, ein Drittel Facecam und zwei Drittel Inhalt. Das sind Betreiber-Einstellungen, keine unveränderlichen Standardwerte. Vor Änderungen den aktuellen Stand prüfen. Das frühere GTA-6-Profil ist historisch.
 - Lokale KI-Inferenz beibehalten; keine neuen kostenpflichtigen KI-Dienste. Feedbackspeicherung ist kein Nachweis eigenen Modelltrainings.
 - CM-012 bleibt ein eigenständiger Windows-Live-Pfad; nicht ungefragt mit der Mac-Produktion zusammenführen.
