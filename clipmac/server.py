@@ -6,13 +6,13 @@ import secrets as random_secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 
 from .state import ROOT, RUNTIME, atomic_json
 from .engine import Engine
 from . import publisher, accounts
 from .environment import DEVELOPMENT, require_live
-from . import studio
+from . import studio, profiles
 from .tiktok_service import TikTokController
 from .telegram_review import TelegramReviews
 
@@ -87,7 +87,7 @@ def serve(port=8768):
                 return self.send((ROOT / "clipmac" / "telegram-ui.js").read_bytes(), content_type="text/javascript")
             if path in {"/api/state", "/api/studio"}:
                 state = engine.snapshot()
-                studio_state = studio.snapshot(state)
+                studio_state = studio.snapshot(state, engine.store)
                 return self.send({**state, "studio": studio_state, "development": DEVELOPMENT,
                                   "auth_running": auth_running.is_set(), "auth_error": auth_error["message"],
                                   "youtube_connected": any(a["active"] and a["connected"] for a in studio_state["accounts"]["items"]),
@@ -159,13 +159,36 @@ def serve(port=8768):
                 return self.send({"error": "Bitte die lokale ClipMac-Seite verwenden."}, 403)
             try:
                 length = int(self.headers.get("Content-Length", 0))
+                path = urlparse(self.path).path
+                if path == "/api/import":
+                    require_live("Video importieren")
+                    from .imports import receive
+                    params = parse_qs(urlparse(self.path).query)
+                    self.connection.settimeout(30)
+                    result = receive(engine.store, self.rfile, length,
+                                     params.get("channel_id", [""])[0], params.get("title", [""])[0],
+                                     params.get("description", [""])[0])
+                    return self.send(result)
                 if not 0 < length <= 65536:
                     raise ValueError("Ungültige Anfragegröße")
                 body = json.loads(self.rfile.read(length))
                 path = urlparse(self.path).path
                 if DEVELOPMENT and path not in {"/api/settings", "/api/report", "/api/report-withdraw", "/api/rating", "/api/pause", "/api/skip"}:
                     require_live("Kontozugriff oder Automatik")
-                if path == "/api/accounts/activate":
+                if path == "/api/profiles/save":
+                    if auth_running.is_set():
+                        raise ValueError("Bitte die Google-Anmeldung zuerst abschließen.")
+                    with engine.auth_lock:
+                        channel_id = body.get("channel_id")
+                        if any(j["status"] == "uploading" and j.get("target_channel_id") == channel_id for j in engine.store.rows()):
+                            raise ValueError("Bitte den laufenden Upload dieses Kanals abschließen lassen.")
+                        profiles.save(channel_id, {k:v for k,v in body.items() if k != "channel_id"})
+                        engine.scan_requested.set()
+                    return self.send({"ok": True})
+                elif path == "/api/jobs/schedule":
+                    engine.store.schedule(body.get("id"), body.get("not_before"))
+                    return self.send({"ok": True})
+                elif path == "/api/accounts/activate":
                     if engine.active.is_set() or auth_running.is_set():
                         raise ValueError("Bitte die Automatik pausieren und laufende Anmeldung abschließen.")
                     with engine.auth_lock:
@@ -198,7 +221,9 @@ def serve(port=8768):
                     from .state import save_settings
                     if auth_running.is_set():
                         raise ValueError("Bitte die laufende Google-Anmeldung abschließen.")
-                    save_settings(body)
+                    saved = save_settings(body)
+                    if saved.get("channel_id"):
+                        profiles.save(saved["channel_id"], {k:saved[k] for k in body if k in profiles.FIELDS and k in saved})
                 elif path == "/api/twitch":
                     if not body.get("client_id", "").strip() or not body.get("client_secret", "").strip():
                         raise ValueError("Client-ID und Client-Secret fehlen.")

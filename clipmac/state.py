@@ -168,6 +168,8 @@ class Store:
             for table in ("jobs", "publish_batches"):
                 if "target_channel_id" not in {r[1] for r in db.execute(f"PRAGMA table_info({table})")}:
                     db.execute(f"ALTER TABLE {table} ADD COLUMN target_channel_id TEXT NOT NULL DEFAULT ''")
+            if "not_before" not in {r[1] for r in db.execute("PRAGMA table_info(jobs)")} :
+                db.execute("ALTER TABLE jobs ADD COLUMN not_before REAL NOT NULL DEFAULT 0")
         self.bind_unassigned(settings().get("channel_id", ""))
 
     def bind_unassigned(self, channel_id):
@@ -245,8 +247,9 @@ class Store:
             if target == "uploading":
                 # Check the hold in the same SQL statement as the upload reservation.
                 return db.execute("""UPDATE jobs SET status=?, updated=? WHERE id=? AND status=?
+                    AND not_before<=?
                     AND NOT EXISTS (SELECT 1 FROM reports WHERE clip_id=jobs.id AND status='open')""",
-                    (target, time.time(), clip_id, expected)).rowcount == 1
+                    (target, time.time(), clip_id, expected, time.time())).rowcount == 1
             return db.execute("UPDATE jobs SET status=?, updated=? WHERE id=? AND status=?",
                               (target, time.time(), clip_id, expected)).rowcount == 1
 
@@ -257,29 +260,47 @@ class Store:
             db.execute("UPDATE jobs SET status='upload_unknown', error=? WHERE status='uploading'",
                        ("Upload wurde unterbrochen. In YouTube Studio prüfen; kein automatischer Neuversuch.",))
 
-    def last_publish(self):
+    def last_publish(self, channel_id=None):
         with self.db() as db:
+            if channel_id is not None:
+                return db.execute("SELECT COALESCE(MAX(published),0) FROM jobs WHERE target_channel_id IN ('',?)", (channel_id,)).fetchone()[0]
             return db.execute("SELECT COALESCE(MAX(published),0) FROM jobs").fetchone()[0]
 
     def next_publish(self, now, interval, cfg=None):
-        due = self.last_publish() + interval * 60
+        due = self.last_publish(cfg.get("channel_id", "") if cfg else None) + interval * 60
         if cfg and cfg.get("publish_batch_size", 1) > 1:
             from .scheduling import next_batch_time
             due = max(due, next_batch_time(self, cfg))
-        return max(now, due, self.upload_blocked_until())
+        return max(now, due, self.upload_blocked_until(cfg.get("channel_id") if cfg else None))
 
-    def upload_blocked_until(self):
+    def upload_blocked_until(self, channel_id=None):
+        keys = ['upload_blocked_until']
+        if channel_id:
+            keys.append('upload_blocked_until:' + channel_id)
         with self.db() as db:
-            row = db.execute("SELECT value FROM meta WHERE key='upload_blocked_until'").fetchone()
-        return float(row[0]) if row else 0
+            return max([0.0] + [float(row[0]) for key in keys for row in db.execute("SELECT value FROM meta WHERE key=?", (key,))])
 
-    def defer_uploads(self, until):
+    def defer_uploads(self, until, channel_id=None):
+        key = 'upload_blocked_until' + (':' + channel_id if channel_id else '')
         with self.db() as db:
-            db.execute("INSERT OR REPLACE INTO meta(key,value) VALUES ('upload_blocked_until',?)", (str(until),))
+            db.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (key, str(until)))
+
+    def schedule(self, clip_id, epoch):
+        import math
+        if type(epoch) not in (int, float) or not math.isfinite(epoch) or epoch < 0:
+            raise ValueError("Bitte einen gültigen Veröffentlichungszeitpunkt angeben; 0 entfernt den Termin.")
+        with self.db() as db:
+            changed = db.execute("UPDATE jobs SET not_before=?,updated=? WHERE id=? AND status IN ('queued','ready','failed')", (epoch,time.time(),clip_id)).rowcount
+            if not changed:
+                raise ValueError("Nur wartende, fertige oder fehlgeschlagene Clips können geplant werden.")
+        return self.get(clip_id)
 
     def ready_to_publish(self, now, interval, cfg=None):
-        # Any ambiguous upload blocks the whole publishing queue, avoiding bursts/duplicates.
-        if self.rows("upload_unknown") or self.rows("uploading"):
+        channel_id = cfg.get('channel_id', '') if cfg else None
+        def same_channel(row):
+            return channel_id is None or row.get('target_channel_id', '') in ('',channel_id)
+        # An uncertain upload blocks its owning channel, never another channel.
+        if any(same_channel(r) for status in ('upload_unknown','uploading') for r in self.rows(status)):
             return None
         if now < self.next_publish(now, interval, cfg):
             return None
@@ -287,7 +308,7 @@ class Store:
             from .scheduling import batch_job
             return batch_job(self, now, cfg)
         held = {r["clip_id"] for r in self.report_rows() if r["status"] == "open"}
-        ready = [r for r in self.rows("ready") if r["id"] not in held and (not cfg or r["target_channel_id"] in ("", cfg.get("channel_id", "")))]
+        ready = [r for r in self.rows("ready") if r["id"] not in held and same_channel(r) and r.get('not_before',0) <= now]
         from .telegram_review import approved
         ready = [r for r in ready if approved(r["result"], self)]
         return ready[0] if ready else None

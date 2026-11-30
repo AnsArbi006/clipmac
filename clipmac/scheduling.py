@@ -31,9 +31,9 @@ def _due(db, cfg, now=None):
     if anchor:
         boundary = anchor if batch["created"] < anchor else anchor + (int((batch["created"] - anchor) // gap) + 1) * gap
         vacancies = len(jobs) < cfg.get("publish_batch_size", 3) or any(j["status"] in {"failed", "policy_blocked", "skipped"} for j in jobs)
-        if now < boundary and vacancies and db is not None and db.execute("""SELECT 1 FROM jobs WHERE status='ready' AND target_channel_id IN ('',?)
+        if now < boundary and vacancies and db is not None and db.execute("""SELECT 1 FROM jobs WHERE status='ready' AND not_before<=? AND target_channel_id IN ('',?)
                 AND NOT EXISTS (SELECT 1 FROM publish_batch_items WHERE clip_id=jobs.id)
-                AND NOT EXISTS (SELECT 1 FROM reports WHERE clip_id=jobs.id AND status='open') LIMIT 1""", (cfg.get("channel_id", ""),)).fetchone():
+                AND NOT EXISTS (SELECT 1 FROM reports WHERE clip_id=jobs.id AND status='open') LIMIT 1""", (now, cfg.get("channel_id", ""))).fetchone():
             return 0
         return boundary
     return end + gap
@@ -57,9 +57,9 @@ def _refill_current(db, now, cfg):
     slots = [j["position"] for j in jobs if j["status"] in {"failed", "policy_blocked", "skipped"}]
     slots += list(range(len(jobs), cfg["publish_batch_size"]))
     used = {j["streamer"] for j in jobs if j["status"] not in {"failed", "policy_blocked", "skipped"}}
-    candidates = db.execute("""SELECT * FROM jobs WHERE status='ready'
+    candidates = db.execute("""SELECT * FROM jobs WHERE status='ready' AND not_before<=?
         AND NOT EXISTS (SELECT 1 FROM publish_batch_items WHERE clip_id=jobs.id)
-        AND NOT EXISTS (SELECT 1 FROM reports WHERE clip_id=jobs.id AND status='open')""").fetchall()
+        AND NOT EXISTS (SELECT 1 FROM reports WHERE clip_id=jobs.id AND status='open')""", (now,)).fetchall()
     candidates = [(r, json.loads(r["clip"])) for r in candidates if r["target_channel_id"] in ("", cfg.get("channel_id", ""))]
     candidates = [(r,c) for r,c in candidates if not rejection_reason(c,cfg,datetime.fromtimestamp(now,timezone.utc))]
     for slot in slots:
@@ -67,7 +67,7 @@ def _refill_current(db, now, cfg):
             break
         candidates.sort(key=lambda pair:(pair[1].get("streamer_login") in used,-int(pair[1].get("view_count",0))))
         row, clip = candidates.pop(0)
-        login = clip["streamer_login"]
+        login = clip.get("streamer_login", "__manual__")
         db.execute("DELETE FROM publish_batch_items WHERE batch_id=? AND position=?",(batch["id"],slot))
         db.execute("INSERT INTO publish_batch_items VALUES (?,?,?,?)",(batch["id"],slot,row["id"],login))
         db.execute("UPDATE publish_batches SET finished=NULL WHERE id=?",(batch["id"],))
@@ -87,21 +87,26 @@ def batch_job(store, now, cfg):
             if batch and batch["finished"] is None:
                 end = max([batch["created"]] + [j["published"] or j["updated"] or 0 for j in jobs])
                 db.execute("UPDATE publish_batches SET finished=? WHERE id=?", (end, batch["id"]))
-            candidates = db.execute("""SELECT * FROM jobs WHERE status='ready'
+            candidates = db.execute("""SELECT * FROM jobs WHERE status='ready' AND not_before<=?
                 AND NOT EXISTS (SELECT 1 FROM publish_batch_items WHERE clip_id=jobs.id)
-                AND NOT EXISTS (SELECT 1 FROM reports WHERE clip_id=jobs.id AND status='open')""").fetchall()
-            channels = cfg["streamers"]
+                AND NOT EXISTS (SELECT 1 FROM reports WHERE clip_id=jobs.id AND status='open')""", (now,)).fetchall()
+            channels = list(cfg["streamers"])
+            if any(json.loads(row["clip"]).get("source_kind") == "manual_import" and json.loads(row["result"]).get("imported_final") is True for row in candidates):
+                channels.append("__manual__")
+            if not channels:
+                return None
             groups = {s: [] for s in channels}
             for row in candidates:
                 if row["target_channel_id"] not in ("", cfg.get("channel_id", "")):
                     continue
                 clip = json.loads(row["clip"])
-                login = clip.get("streamer_login", "").lower()
+                login = "__manual__" if clip.get("source_kind") == "manual_import" and json.loads(row["result"]).get("imported_final") is True else clip.get("streamer_login", "").lower()
                 if login in groups and not rejection_reason(clip, cfg, datetime.fromtimestamp(now, timezone.utc)):
                     groups[login].append((row, clip))
             for group in groups.values():
                 group.sort(key=lambda pair: (-int(pair[1].get("view_count", 0)), pair[0]["created"], pair[0]["id"]))
-            saved = db.execute("SELECT value FROM meta WHERE key='publish_streamer_cursor'").fetchone()
+            cursor_key = "publish_streamer_cursor:" + cfg.get("channel_id", "")
+            saved = db.execute("SELECT value FROM meta WHERE key=?", (cursor_key,)).fetchone()
             cursor = int(saved[0]) % len(channels) if saved else 0
             chosen = []
             while len(chosen) < cfg["publish_batch_size"] and any(groups.values()):
@@ -114,11 +119,11 @@ def batch_job(store, now, cfg):
             batch_id = db.execute("INSERT INTO publish_batches(created,target_channel_id) VALUES (?,?)", (now,cfg.get("channel_id", ""))).lastrowid
             db.executemany("INSERT INTO publish_batch_items VALUES (?,?,?,?)",
                            [(batch_id, i, row["id"], login) for i, (row, login) in enumerate(chosen)])
-            db.execute("INSERT OR REPLACE INTO meta VALUES ('publish_streamer_cursor',?)", (str(cursor),))
+            db.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (cursor_key, str(cursor)))
             pending = [row for row, _ in chosen]
         # An old pack may still contain unfinished jobs. They must not block
         # another ready member while processing or a download is stalled.
-        first = next((row for row in pending if row["status"] == "ready" and not db.execute(
+        first = next((row for row in pending if row["status"] == "ready" and row["not_before"] <= now and not db.execute(
             "SELECT 1 FROM reports WHERE clip_id=? AND status='open'", (row["id"],)).fetchone()), None)
         if first is None:
             return None

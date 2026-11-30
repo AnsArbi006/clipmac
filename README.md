@@ -6,11 +6,12 @@ Lokale Twitch-zu-Shorts-Pipeline für macOS: Clips auswählen, Stille kürzen, H
 
 **Nächster Entwickler:** [Aufgaben.md](Aufgaben.md) → [Startauftrag](docs/STARTAUFTRAG.md) → [AGENTS.md](AGENTS.md).
 
-## ClipMac Studio (CM-014)
+## ClipMac Studio (CM-014 / CM-015)
 
-Das Studio ergänzt gespeicherte YouTube-Kanäle, eine ausdrückliche Auswahl des aktiven Ziels und einen Veröffentlichungsplan mit Vorschauen, Schätzzeiten und Wartegründen. Ein bestehender OAuth-Client kann für weitere Google-Anmeldungen wiederverwendet werden. Bereits eingeplante Videos behalten ihren Zielkanal; momentan arbeitet ein Ziel zur Zeit, keine unabhängigen parallelen Kanal-Worker.
+Das Studio verwaltet mehrere verbundene YouTube-Kanäle mit eigenen Regeln, Zielgruppenflag und Warteschlangen. Aktivierte Profile werden abwechselnd von seriellen Workern bedient; die ausgewählte Ansicht ist unabhängig davon. Der Veröffentlichungsplan zeigt Vorschauen, Schätzzeiten und Wartegründe. Fertige MP4-Dateien, etwa aus Lemo-Opuscar, lassen sich einem Zielkanal übergeben und frühestens zu einem gewählten Zeitpunkt veröffentlichen. Ein bestehender OAuth-Client kann für weitere Google-Anmeldungen wiederverwendet werden. Bereits eingeplante Videos behalten ihren Zielkanal.
 
 - Bedienung und Grenzen: [Studio](docs/STUDIO.md)
+- Fertige Generator-Videos übernehmen: [Lemo-Übergabe](docs/LEMO-HANDOFF.md)
 - Einstieg für weitere Codex-Chats: [CODEX.md](CODEX.md)
 - Betriebs- und Sicherheitsregeln: [AGENTS.md](AGENTS.md)
 

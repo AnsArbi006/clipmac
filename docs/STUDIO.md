@@ -1,6 +1,6 @@
 # ClipMac Studio: Konten und Veröffentlichungsübersicht
 
-Stand: 30.11.2026. Spezifikation und Abnahmegrenzen für CM-014. Die Implementierung ist in Arbeit; die Prüfliste unten ist kein abgeschlossener Live-Nachweis.
+Stand: 30.11.2026. Spezifikation und Abnahmegrenzen für CM-014/CM-015. Lokal integriert und bereitgestellt. Mock-Tests, lokale UI-/Migrationsprüfung und noch offene echte Konto-/Lemo-Abnahme werden unten getrennt ausgewiesen.
 
 ## Ein neues YouTube-Konto verbinden
 
@@ -9,7 +9,7 @@ Der vorgesehene Ablauf ist:
 1. Im Studio „YouTube-Kanal verbinden“ auswählen.
 2. Im Google-Fenster das gewünschte Konto beziehungsweise den gewünschten YouTube-Kanal wählen und den Zugriff bestätigen.
 3. Nach erfolgreicher Rückkehr erscheint der Kanal in der Kontoliste.
-4. Den Kanal ausdrücklich als Ziel aktivieren, wenn er künftig verwendet werden soll. Bei laufender Verarbeitung oder Veröffentlichung zuerst den sicheren, pausierten Zustand abwarten.
+4. Unter „Kanalprofile“ den verbundenen Kanal wählen, Inhaltsvorlage und Regeln einstellen und das Profil ausdrücklich aktivieren. „Als Standard“ ändert nur die Auswahl der bisherigen Einstellungen; es aktiviert keinen weiteren Worker.
 
 Die bereits hinterlegte OAuth-Client-Konfiguration wird wiederverwendet. Deshalb ist für jeden weiteren Kanal keine neue OAuth-Datei vorgesehen. Die erste Google-Projekteinrichtung bleibt erforderlich. Google kann weitere Zustimmung, Kontoprüfungen oder eine erneute Anmeldung verlangen; das Studio kann diese Schritte nicht umgehen. Eine noch nicht genehmigte oder abgebrochene Anmeldung darf nicht als verbundener Kanal erscheinen.
 
@@ -17,7 +17,9 @@ Anmeldung und Zielwechsel sind getrennt. Eine zusätzliche Anmeldung darf den bi
 
 ## Mehrere Kanäle sicher verwalten
 
-Die erste Ausbaustufe speichert mehrere YouTube-Verbindungen, hat aber einen aktiven Veröffentlichungsbereich. Das ist kein paralleler Betrieb beliebig vieler unabhängiger Kanal-Pipelines.
+Mehrere verbundene Kanalprofile können gleichzeitig aktiviert sein. Ein Verarbeitungsworker und ein Uploadworker bedienen die aktivierten Profile abwechselnd. Uploads erfolgen nacheinander; es gibt keine parallele Encoder-Farm. Ein Kontofehler soll nur den betroffenen Kanal blockieren, während andere aktivierte Profile weiter bedient werden. Projektweite API-Quoten können weiterhin alle Konten desselben Google-Projekts betreffen.
+
+Der ausgewählte Kanal bestimmt die bearbeitete Ansicht beziehungsweise die bisherigen Einstellungsfelder. Er ist nicht alleiniger Veröffentlichungsbereich: Ob ein Profil arbeitet, bestimmt seine eigene Aktivierung. Neue Kontenprofile starten deaktiviert. Eigene Twitch-Auswahl, Uploadabstand, Paketgröße, Beschreibungsvorlage und Zielgruppenflag sind pro Kanal einstellbar.
 
 Jeder wartende Job soll an seinen Zielkanal gebunden sein. Ein Wechsel des aktiven Kanals darf bestehende Jobs nicht auf den neuen Kanal umleiten. Vor einem Upload muss der angemeldete Google-Zugang zum gespeicherten Ziel passen. Fehlt der passende Zugang, wird der Job sichtbar blockiert.
 
@@ -37,39 +39,66 @@ Der Import der bisherigen Einzelkonto-Konfiguration muss idempotent erfolgen: Be
 
 Eine Schätzung ist keine garantierte Veröffentlichung. Verarbeitungsdauer, fehlende Clips, Facecam-Prüfung, Kontofreigabe, API-Limits, Verbindungsfehler und Ruhezustand können den Zeitpunkt verschieben. Eine leere Warteschlange ist kein Fehler. Das Dashboard darf keine erfundenen Videos als fest eingeplante Uploads anzeigen.
 
+## Fertige Filme und Lemo-Übergabe
+
+Die Kids-/Black-Stories-Vorlagen bereiten Regeln vor, erzeugen aber weder einen Google-Kanal noch ein Video. Die zusätzlichen echten Konten müssen noch angemeldet werden. Die Einstufung „Für Kinder“ ist ausdrücklich im Profil zu prüfen; sie wird unmittelbar vor Veröffentlichung für den Zielkanal erneut übernommen.
+
+[Die Lemo-Übergabe](LEMO-HANDOFF.md) verwendet fertige lokale MP4-Dateien: im Dashboard importieren oder `scripts/import_finished_video.py` aus dem Generator-Ablauf aufrufen. Lemo selbst wird nicht installiert oder gestartet. Akzeptiert werden MP4-Dateien mit Videospur, Hochformat oder quadratischem Bild, mehr als null bis maximal 180 Sekunden und bis zu 500 MiB. Ton ist optional und wird als vorhanden/fehlend ausgewiesen.
+
+Der Import ist ein Auftrag für den ausdrücklich gewählten verbundenen Zielkanal. Bei aktiviertem Profil und laufender Automatik kann die fertige Datei direkt veröffentlicht werden; zum vorherigen Prüfen das Profil deaktiviert lassen. Der ursprüngliche Schnitt bleibt erhalten, einschließlich eigener Untertitel. Importierte fertige Filme benötigen keine Twitch-Facecam. Ein frühester Zeitpunkt verschiebt die frühestmögliche Veröffentlichung, garantiert aber keinen exakten Termin.
+
+Identische Bytes für denselben Kanal werden dedupliziert. Für einen anderen ausdrücklich gewählten Kanal ist ein eigener Import möglich. Falls eine noch nicht veröffentlichte Importdatei fehlt und der Job deshalb fehlgeschlagen ist, kann erneuter Import derselben Datei den bestehenden Job wiederherstellen. Veröffentlichte, unklare, übersprungene oder durch Problemberichte gesperrte Jobs werden dadurch nicht erneut freigegeben.
+
 ## Was GitHub damit zu tun hat
 
 [Das GitHub-Repository](https://github.com/AnsArbi006/clipmac) enthält Quellcode und Übergabedokumentation. Die YouTube-Kanäle werden über Google verbunden. GitHub ist weder eine Anmeldung für YouTube noch der Upload-Server. Das lokale Dashboard ist nur auf dem Mac erreichbar; öffentlicher Fernzugriff ist ein eigener Ausbau mit eigener Authentifizierung.
 
-## Abnahme vor Freigabe
+## Prüfbereiche und Grenzen
 
-Noch durch den integrierenden Agenten zu dokumentieren:
+Die automatisierten Nachweise verwenden synthetische Konten; sie belegen keine weitere echte OAuth-Anmeldung.
 
 - [ ] Bestehendes Einzelkonto bleibt nach Migration verwendbar; keine Geheimnisse in API-Antworten.
-- [ ] Zweites synthetisches Konto überschreibt das erste nicht.
+- [x] Zweites synthetisches Konto überschreibt das erste nicht.
 - [ ] Kanalwechsel ist während eines laufenden Uploads ausgeschlossen.
-- [ ] Bereits wartende Jobs behalten ihr Ziel nach einem Kanalwechsel.
-- [ ] Fehlender oder falscher Kanalzugang wird vor Upload erkannt.
+- [x] Bereits wartende Jobs behalten ihr Ziel nach einem Kanalwechsel.
+- [x] Fehlender oder falscher Kanalzugang wird vor Upload erkannt.
 - [ ] Abgebrochene/fehlgeschlagene OAuth-Anmeldung erzeugt kein scheinbar verbundenes Konto.
 - [ ] Kalender zeigt Schätzungen, tatsächliche Veröffentlichungen und Sperrgründe verständlich getrennt.
 - [ ] Desktop, schmaler Bildschirm, Tastaturbedienung und reduzierte Bewegung geprüft.
-- [ ] Entwicklungsmodus sperrt echte Anmeldungen und Uploads weiterhin.
-- [ ] Tests, JS-Syntax und Veröffentlichungsscan ausgeführt; konkrete Ergebnisse im PR festgehalten.
-- [ ] Autorisiertes Deployment und echte Konto-Abnahme getrennt von Mock-Ergebnissen dokumentiert.
+- [x] Entwicklungsmodus sperrt echte Anmeldungen und Uploads weiterhin.
+- [x] Tests, JS-Syntax und Veröffentlichungsscan ausgeführt; konkrete Ergebnisse im PR festgehalten.
+- [x] Aktivierte Profile werden unabhängig von der ausgewählten Ansicht seriell bedient; ein Kontofehler blockiert nicht andere Konten.
+- [x] Frühester Zeitpunkt wird bei der atomaren Uploadreservierung erneut geprüft.
+- [x] Kinderflag wird aus dem aktuellen Zielprofil unmittelbar vor Upload übernommen.
+- [x] MP4-Importgrenzen, lokale Protokollbeschränkung, Deduplizierung und sichere Wiederherstellung geprüft.
+- [ ] Autorisiertes Deployment und echte Konto-/Lemo-Abnahme getrennt von Mock-Ergebnissen dokumentiert.
 
 ## Noch kein Bestandteil dieser Ausbaustufe
 
-- Vollständig unabhängige, gleichzeitig arbeitende Verarbeitungspipelines pro Kanal.
+- Gleichzeitig laufende Encoder-Pipelines pro Kanal; aktivierte Profile teilen sich die seriellen Worker.
+- Eigene Generator-Installation, Agentensteuerung oder automatische Überwachung eines Lemo-Exportordners.
 - Öffentlich gehostetes Studio, Mehrbenutzer-Rollen oder Betrieb bei ausgeschaltetem Mac.
 - Garantierte Veröffentlichung von drei geeigneten neuen Shorts pro Stunde.
 - Eigene Modelltrainingspipeline allein durch das Speichern von Feedback.
 
 
-## Integrationsprüfung am 30.11.2026
+## Frühere CM-014-Integrationsprüfung am 30.11.2026
 
 - Gesamtsuite: 159 Tests ausgeführt, 8 übersprungen, keine Fehler (Python 3.10.5).
 - Neue Kontentests: Legacy-Migration, getrennte Tokens, Kanalidentität, Kontowechsel und Entwicklungs-Sperren; keine zusätzlichen echten Google-Konten für Tests verbunden.
 - Dashboard mit synthetischen Daten auf 1512px und 390px geprüft, keine JS-Fehler oder horizontaler Überlauf. JS-Syntax geprüft.
 - Laufende Installation nach SQLite-/Code-Sicherung aktualisiert. Bestehender Kanal übernommen; Automatik aktiv, Papaplatte/168 Stunden/Top10 unverändert.
-- Die zweite echte Google-Anmeldung ist noch nicht vom Nutzer durchgeführt. Gleichzeitige unabhängige Kanal-Worker sind nicht implementiert.
+- Die zweite echte Google-Anmeldung ist noch nicht vom Nutzer durchgeführt. Diese Ausbaustufe hatte nur einen aktiven Veröffentlichungsbereich; CM-015 erweitert ihn wie oben beschrieben.
 - Veröffentlichungsprüfung vor GitHub-Push zusätzlich ausgeführt; keine Laufzeitdaten oder Zugangsdaten im Commit.
+
+## CM-015-Integrationsprüfung am 30.11.2026
+
+- Gesamtsuite: **194 Tests ausgeführt, 8 übersprungen, keine Fehler**, Python 3.10.5. Die acht ausgelassenen TikTok-Tests benötigen die separate `.venv-tiktok`.
+- Neue Tests umfassen Profile, isolierte Kanalfehler, korrekten Zielkanal, Kids-Flag, persistente und atomar geprüfte Termine, Importgrenzen, Deduplizierung, Wiederherstellung fehlender Dateien und manuelles Retry ohne Twitch-Download.
+- Veröffentlichungsscan des Git-Index: 96 Dateien, keine gesperrten Pfade oder bekannten Secret-Muster; kein vollständiger Sicherheitsnachweis.
+- JS-Syntax geprüft; synthetische und leere Kontovorschau auf 1512px und 390px ohne horizontalen Überlauf oder JS-Fehler geprüft.
+- Deployment 01:23 Uhr nach lokaler Code-/SQLite-/Einstellungssicherung unter `runtime/code-backups/workflows-20261130-012329`. Datenbankprüfung `ok`, Spalte `not_before` vorhanden, ein Listener auf Port 8768.
+- Bestehendes Kanalprofil und Papaplatte-Regeln unverändert übernommen. Keine Uploads als Teil der Abnahme ausgeführt. Die globale Automatik war vorher pausiert und bleibt pausiert; Profilaktivierung und Automatikstatus sind getrennt.
+- Die zusätzlichen echten Kids-/Black-Stories-Kanäle sind noch nicht verbunden. Kein echter Lemo-Export übernommen und kein Generator installiert.
+
+Rollback: Automatik pausieren, laufende Jobs abschließen lassen und den Server stoppen. Den gesicherten Code zurückkopieren; die additive Datenbankspalte darf bestehen bleiben. Nach neuen Veröffentlichungen niemals eine alte Datenbank über die aktuelle kopieren, sonst fehlen Quittungen. CM-014 kennt nur das ausgewählte Konto; nach Rücknahme des Mehrkanalbetriebs weitere Profile nicht als weiterlaufend darstellen.

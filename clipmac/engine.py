@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .state import RUNTIME, Store, secrets, select_clips, settings
-from . import media, publisher
+from . import media, publisher, profiles
 from .environment import DEVELOPMENT, require_live
 
 
@@ -28,6 +28,11 @@ class Engine:
         self.auth_lock = threading.Lock()
         self.worker_errors = {}
         self.last_reconcile = 0
+        self.scan_times = {}
+        self.reconcile_times = {}
+        self.channel_errors = {}
+        self.process_cursor = 0
+        self.publish_cursor = 0
 
     def launch(self):
         if DEVELOPMENT:
@@ -58,28 +63,30 @@ class Engine:
             return
         from .learning import collect_performance
         while not self.shutdown.is_set():
-            cfg = settings()
             for job in self.store.rows():
                 if job["result"].get("file"):
                     self.store.capture_learning_context(job)
             schedule = {r["clip_id"]: r for r in self.store.performance_sync_rows()}
-            due = [j for j in self.store.rows("published") if j["youtube_id"] and j["published"]
-                   and j.get("target_channel_id", "") in ("", cfg["channel_id"])
-                   and schedule.get(j["id"], {}).get("next_check", 0) <= time.time()]
-            if cfg["channel_id"] and due:
-                try:
-                    # Serialize credential refresh with uploads and account connection.
-                    with self.auth_lock:
-                        service = publisher.service_for_channel(cfg["channel_id"])
-                        collect_performance(self.store, service, cfg["channel_id"], time.time())
-                except Exception:
-                    for job in due:
-                        self.store.defer_performance(job["id"], time.time() + 900,
-                            "YouTube-Zahlen nicht erreichbar. Verbindung wird in 15 Minuten erneut geprüft.")
+            for cfg in profiles.configs():
+                owner = cfg["channel_id"]
+                due = [j for j in self.store.rows("published") if j["youtube_id"] and j["published"]
+                       and j.get("target_channel_id", "") in ("", owner)
+                       and schedule.get(j["id"], {}).get("next_check", 0) <= time.time()]
+                if due:
+                    try:
+                        with self.auth_lock:
+                            service = publisher.service_for_channel(owner)
+                            collect_performance(self.store, service, owner, time.time())
+                    except Exception:
+                        for job in due:
+                            self.store.defer_performance(job["id"], time.time() + 900,
+                                "YouTube-Zahlen nicht erreichbar. Verbindung wird in 15 Minuten erneut geprüft.")
             self.shutdown.wait(60)
 
     def report_problem(self, clip_id, note, position=None):
-        report_id = self.store.add_report(clip_id, note, position, settings())
+        job = self.store.get(clip_id)
+        cfg = profiles.config_for(job.get("target_channel_id")) if job else None
+        report_id = self.store.add_report(clip_id, note, position, cfg or settings())
         self.store.log(f"Problem gemeldet: {clip_id}. Prüffall wird lokal vorbereitet.")
         return report_id
 
@@ -101,10 +108,12 @@ class Engine:
 
     def start(self):
         require_live("Automatische Veröffentlichung")
+        configs = profiles.configs()
         creds = secrets()
-        if not creds.get("client_id") or not creds.get("client_secret"):
+        if any(c.get("streamers") for c in configs) and (not creds.get("client_id") or not creds.get("client_secret")):
             raise ValueError("Bitte zuerst den Twitch-Zugang eintragen.")
-        self.hold_ineligible()
+        for cfg in configs:
+            self.hold_ineligible(cfg)
         self.active.set()
         self.scan_requested.set()
         self.store.log("Automatik gestartet. Clips werden lokal vorbereitet; Upload nur mit verbundenem YouTube-Kanal.")
@@ -113,10 +122,11 @@ class Engine:
         self.active.clear()
         self.store.log("Automatik pausiert. Ein bereits laufender Schnitt oder Upload wird noch abgeschlossen.")
 
-    def discover(self, top_per_streamer=None):
+    def discover(self, top_per_streamer=None, cfg=None):
         require_live("Twitch-Abfrage")
         from twitch_api import TwitchApiClient
-        cfg, creds = settings(), secrets()
+        explicit = cfg is not None
+        cfg, creds = cfg or settings(), secrets()
         limit = cfg["top_per_streamer"] if top_per_streamer is None else top_per_streamer
         if not isinstance(limit, int) or not 1 <= limit <= 20:
             raise ValueError("Pro Kanal sind 1–20 Top-Clips möglich.")
@@ -150,7 +160,7 @@ class Engine:
         added = 0
         for clip in selected:
             clip["game_name"] = games.get(clip.get("game_id"), "")
-            if settings().get("channel_id", "") != cfg.get("channel_id", ""):
+            if not explicit and settings().get("channel_id", "") != cfg.get("channel_id", ""):
                 break
             added += self.store.add(clip, target_channel_id=cfg.get("channel_id", ""))
         for login in summary:
@@ -172,16 +182,18 @@ class Engine:
             if job["status"] not in {"queued", "ready", "failed"}:
                 continue
             reason = rejection_reason(job["clip"], cfg)
-            if not reason and job["status"] == "ready":
+            imported = job["clip"].get("source_kind") == "manual_import" and job["result"].get("imported_final") is True
+            if not reason and job["status"] == "ready" and not imported:
                 reason = facecam_reason(job["result"].get("render"), cfg)
             if reason and self.store.transition(job["id"], job["status"], "policy_blocked"):
                 self.store.update(job["id"], "policy_blocked", error=reason)
 
-    def process_one(self, job):
-        if (job.get("target_channel_id") or "") not in ("", settings().get("channel_id", "")):
+    def process_one(self, job, cfg=None):
+        cfg = cfg or settings()
+        if (job.get("target_channel_id") or "") not in ("", cfg.get("channel_id", "")):
             return
         from .content_policy import facecam_reason, rejection_reason
-        reason = rejection_reason(job["clip"], settings())
+        reason = rejection_reason(job["clip"], cfg)
         if reason:
             if self.store.transition(job["id"], "queued", "policy_blocked"):
                 self.store.update(job["id"], "policy_blocked", error=reason)
@@ -196,39 +208,54 @@ class Engine:
         try:
             source = media.download(clip, directory)
             self.store.update(job["id"], "editing")
-            result = media.process(source, directory, clip, settings(), self.store.log)
+            result = profiles.apply_metadata(media.process(source, directory, clip, cfg, self.store.log), cfg, clip)
             self.store.update(job["id"], "ready", result=result)
             self.store.log(f"Short fertig: {result['metadata']['title']}")
         except Exception as exc:
             self.store.update(job["id"], "failed", error=str(exc)[:3000])
             self.store.log(f"Clip {clip['id']} fehlgeschlagen: {str(exc)[:400]}")
 
+    def process_cycle(self):
+        configs = profiles.configs()
+        if not configs:
+            self.stage = "Kein Kanalprofil aktiviert"
+            return
+        if self.scan_requested.is_set():
+            self.scan_requested.clear()
+            self.scan_times.clear()
+        cfg = configs[self.process_cursor % len(configs)]
+        self.process_cursor += 1
+        owner = cfg["channel_id"]
+        if cfg.get("streamers") and time.time() - self.scan_times.get(owner, 0) >= cfg["poll_minutes"] * 60:
+            self.stage = f"Suche Clips: {cfg['channel_title']}"
+            try:
+                self.discover(cfg=cfg)
+                self.channel_errors.pop(owner + ":discovery", None)
+            except Exception as exc:
+                self.channel_errors[owner + ":discovery"] = str(exc)[:300]
+                self.store.log(f"Clip-Suche {cfg['channel_title']} fehlgeschlagen: {str(exc)[:300]}")
+            self.scan_times[owner] = self.last_scan = time.time()
+        if not self.active.is_set():
+            return
+        self.hold_ineligible(cfg)
+        jobs = [j for j in self.store.rows("queued") if (j.get("target_channel_id") or "") in ("", owner)]
+        if jobs:
+            self.process_one(jobs[0], cfg)
+        else:
+            self.stage = f"Warte auf neue Clips: {cfg['channel_title']}"
+
     def _process_loop(self):
         while not self.shutdown.is_set():
             if not self.active.wait(1):
                 self.stage = "Pausiert"
                 continue
-            cfg = settings()
-            if self.scan_requested.is_set() or time.time() - self.last_scan >= cfg["poll_minutes"] * 60:
-                self.scan_requested.clear()
-                self.stage = "Suche aktuelle Top-Clips"
-                try:
-                    self.discover()
-                except Exception as exc:
-                    self.store.log(f"Clip-Suche fehlgeschlagen: {str(exc)[:400]}")
-                self.last_scan = time.time()
-            if not self.active.is_set():
-                continue
-            jobs = [j for j in self.store.rows("queued") if (j.get("target_channel_id") or "") in ("", cfg.get("channel_id", ""))]
-            if jobs:
-                self.process_one(jobs[0])
-            else:
-                self.stage = "Warte auf neue Clips"
-                self.shutdown.wait(2)
+            self.process_cycle()
+            self.shutdown.wait(2)
 
-    def publish_one(self):
-        cfg = settings()
-        if not self.active.is_set() or not cfg["publish_enabled"] or not cfg["channel_id"]:
+    def publish_one(self, cfg=None):
+        explicit = cfg is not None
+        cfg = cfg or settings()
+        if not self.active.is_set() or not cfg.get("enabled", True) or not cfg["publish_enabled"] or not cfg["channel_id"]:
             return
         self.hold_ineligible(cfg)
         job = self.store.ready_to_publish(time.time(), cfg["publish_interval_minutes"], cfg)
@@ -237,10 +264,19 @@ class Engine:
         if (job.get("target_channel_id") or "") not in ("", cfg["channel_id"]):
             return
         from .telegram_review import approved
+        desired = cfg.get("made_for_kids", False) is True
+        if job["result"].get("metadata", {}).get("made_for_kids") is not desired:
+            result = {**job["result"], "metadata": {**job["result"].get("metadata", {}), "made_for_kids": desired}}
+            self.store.update(job["id"], "ready", result=result)
+            job["result"] = result
         if not approved(job["result"], self.store):
             return
         video = Path(job["result"].get("file", ""))
         if not video.is_file():
+            if job.get("clip", {}).get("source_kind") == "manual_import":
+                if self.store.transition(job["id"], "ready", "failed"):
+                    self.store.update(job["id"], "failed", error="Importdatei fehlt. Bitte das Video erneut importieren; kein Twitch-Download möglich.")
+                return
             if self.store.transition(job["id"], "ready", "queued"):
                 self.store.update(job["id"], "queued", result={}, error="Lokale Videodatei fehlt; Clip wird neu verarbeitet.")
                 self.store.log("Fehlende Videodatei: erneute Verarbeitung statt Upload gestartet.")
@@ -248,19 +284,29 @@ class Engine:
         with video.open("rb") as check:
             if not check.read(1):
                 raise RuntimeError("Lokale Videodatei ist leer; Upload angehalten.")
-        # Authenticate and verify destination before reserving an upload.
+        # Keep profile/account mutation serialized through the upload claim.
         with self.auth_lock:
             service = publisher.service_for_channel(cfg["channel_id"])
-        if not self.active.is_set() or settings().get("channel_id") != cfg["channel_id"]:
-            return
-        from .content_policy import facecam_reason, rejection_reason
-        reason = rejection_reason(job["clip"], settings()) or facecam_reason(job["result"].get("render"), settings())
-        if reason:
-            if self.store.transition(job["id"], "ready", "policy_blocked"):
-                self.store.update(job["id"], "policy_blocked", error=reason)
-            return
-        if not self.store.transition(job["id"], "ready", "uploading"):
-            return
+            fresh_cfg = profiles.config_for(cfg["channel_id"]) if explicit else settings()
+            if not self.active.is_set() or not fresh_cfg or not fresh_cfg.get("enabled", True) or fresh_cfg.get("channel_id") != cfg["channel_id"] or not fresh_cfg.get("publish_enabled", True):
+                return
+            cfg = fresh_cfg
+            from .content_policy import facecam_reason, rejection_reason
+            imported = job["clip"].get("source_kind") == "manual_import" and job["result"].get("imported_final") is True
+            reason = rejection_reason(job["clip"], cfg) or ("" if imported else facecam_reason(job["result"].get("render"), cfg))
+            if reason:
+                if self.store.transition(job["id"], "ready", "policy_blocked"):
+                    self.store.update(job["id"], "policy_blocked", error=reason)
+                return
+            desired = cfg.get("made_for_kids", False) is True
+            if job["result"]["metadata"].get("made_for_kids") is not desired:
+                result = {**job["result"], "metadata": {**job["result"]["metadata"], "made_for_kids": desired}}
+                self.store.update(job["id"], "ready", result=result)
+                job["result"] = result
+            if not approved(job["result"], self.store):
+                return
+            if not self.store.transition(job["id"], "ready", "uploading"):
+                return
         self.publish_stage = f"Veröffentliche: {job['result']['metadata']['title']}"
         try:
             uploaded = publisher.upload(service, job["result"])
@@ -283,7 +329,7 @@ class Engine:
         except publisher.UploadLimitReached as exc:
             # An explicit rejection is safe to retry after YouTube's waiting period.
             retry_at = time.time() + 24 * 60 * 60
-            self.store.defer_uploads(retry_at)
+            self.store.defer_uploads(retry_at, cfg["channel_id"])
             self.store.update(job["id"], "ready", error=str(exc))
             self.store.log("YouTube-Tageslimit erreicht. Fertige Clips bleiben gespeichert; Uploads werden in 24 Stunden erneut versucht.")
         except Exception as exc:
@@ -292,49 +338,79 @@ class Engine:
         finally:
             self.publish_stage = ""
 
-    def reconcile_unknown_uploads(self):
-        unknown = self.store.rows("upload_unknown")
+    def reconcile_unknown_uploads(self, cfg=None):
+        explicit = cfg is not None
+        cfg = cfg or settings()
+        owner = cfg["channel_id"]
+        unknown = [j for j in self.store.rows("upload_unknown") if (j.get("target_channel_id") or owner) == owner]
         if not unknown:
             return
-        self.publish_stage = "Unklarer Upload: vorhandene YouTube-Videos werden geprüft."
-        if time.time() - self.last_reconcile < 300:
+        self.channel_errors[owner + ":upload"] = "Unklarer Upload; vorhandene YouTube-Videos werden geprüft."
+        last = self.reconcile_times.get(owner, 0) if explicit else self.last_reconcile
+        if time.time() - last < 300:
             return
-        self.last_reconcile = time.time()
-        cfg = settings()
+        self.reconcile_times[owner] = self.last_reconcile = time.time()
         with self.auth_lock:
+            service = publisher.service_for_channel(owner)
             for job in unknown:
-                owner = job.get("target_channel_id") or cfg["channel_id"]
-                service = publisher.service_for_channel(owner)
                 match = publisher.find_confirmed_upload(service, job)
                 if not match:
-                    self.publish_stage = "Upload blockiert: bisher kein eindeutig zuordenbarer YouTube-Empfang. Automatische Prüfung alle 5 Minuten."
+                    self.channel_errors[owner + ":upload"] = "Kein eindeutig zuordenbarer Empfang. Automatische Prüfung alle 5 Minuten."
                     continue
                 status = "published" if match["privacy"] == "public" else "uploaded_private"
                 from .state import atomic_json
                 atomic_json(RUNTIME / "clips" / job["id"] / "youtube_receipt.json",
-                            {"video_id": match["id"], "published": match["published"],
-                             "channel_id": owner, "status": status})
+                            {"video_id": match["id"], "published": match["published"], "channel_id": owner, "status": status})
                 self.store.update(job["id"], status, youtube_id=match["id"], published=match["published"], error="")
                 self.store.log(f"Vorhandenen YouTube-Upload automatisch bestätigt: {match['id']}")
-        if not self.store.rows("upload_unknown"):
-            self.publish_stage = ""
+        if not any((j.get("target_channel_id") or owner) == owner for j in self.store.rows("upload_unknown")):
+            self.channel_errors.pop(owner + ":upload", None)
+
+    def publish_cycle(self):
+        configs = profiles.configs()
+        if not self.active.is_set() or not configs:
+            return
+        offset = self.publish_cursor % len(configs)
+        self.publish_cursor += 1
+        for cfg in configs[offset:] + configs[:offset]:
+            owner = cfg["channel_id"]
+            try:
+                self.reconcile_unknown_uploads(cfg)
+                self.publish_one(cfg)
+                if not any((j.get("target_channel_id") or owner) == owner for j in self.store.rows("upload_unknown")):
+                    self.channel_errors.pop(owner + ":upload", None)
+            except Exception as exc:
+                self.channel_errors[owner + ":upload"] = str(exc)[:300]
+                self.store.log(f"YouTube {cfg['channel_title']} nicht bereit: {str(exc)[:300]}")
 
     def _publish_loop(self):
         while not self.shutdown.is_set():
-            try:
-                if self.active.is_set():
-                    self.reconcile_unknown_uploads()
-                self.publish_one()
-            except Exception as exc:
-                self.publish_stage = f"Upload blockiert: {str(exc)[:300]}"
-                self.store.log(f"YouTube noch nicht bereit: {str(exc)[:300]}")
-                self.shutdown.wait(55)
+            self.publish_cycle()
             self.shutdown.wait(5)
 
     def retry(self, clip_id):
         job = self.store.get(clip_id)
         if not job or job["status"] != "failed":
-            raise ValueError("Nur fehlgeschlagene Schnittjobs können automatisch wiederholt werden.")
+            raise ValueError("Nur fehlgeschlagene Jobs können erneut geprüft werden.")
+        if job["clip"].get("source_kind") == "manual_import":
+            from .imports import probe_import, _video_details
+            file = Path(job["result"].get("file", ""))
+            managed = RUNTIME / "clips" / clip_id / "final.mp4"
+            if (job["result"].get("imported_final") is not True or file.is_symlink()
+                    or managed.parent.is_symlink() or file.absolute() != managed.absolute()
+                    or not file.is_file()):
+                raise ValueError("Die fertige Importdatei fehlt oder ist ungültig. Bitte das Video erneut importieren.")
+            try:
+                details = _video_details(probe_import(file))
+            except Exception as exc:
+                raise ValueError("Die Importdatei konnte nicht als fertiges MP4 bestätigt werden. Bitte erneut importieren.") from exc
+            result = {**job["result"], "render": details}
+            with self.store.db() as db:
+                changed = db.execute("UPDATE jobs SET status='ready',result=?,error='',updated=? WHERE id=? AND status='failed'",
+                    (json.dumps(result, ensure_ascii=False), time.time(), clip_id)).rowcount
+            if not changed:
+                raise ValueError("Der Jobstatus hat sich geändert. Bitte die Ansicht aktualisieren.")
+            return
         self.store.update(clip_id, "queued", error="")
 
     def skip(self, clip_id):
@@ -355,12 +431,13 @@ class Engine:
         self.store.log(f"Vorhandenen Upload für {clip_id} übernommen. Weitere Uploads folgen dem eingestellten Abstand.")
 
     def snapshot(self):
-        cfg = settings()
+        selected = settings()
+        cfg = profiles.config_for(selected.get("channel_id")) or selected
         from .scheduling import batch_snapshot
         from .learning import dashboard_learning
         reports = [{k: v for k, v in report.items() if k != "snapshot"} for report in self.store.report_rows()]
         return {"settings": cfg, "active": self.active.is_set(), "stage": self.stage,
-                "reports": reports, "worker_errors": dict(self.worker_errors),
+                "reports": reports, "worker_errors": dict(self.worker_errors), "channel_errors": dict(self.channel_errors), "scan_times": dict(self.scan_times),
                 "learning": dashboard_learning(self.store),
                 "publish_stage": self.publish_stage, "last_scan": self.last_scan,
                 "upload_blocked_until": self.store.upload_blocked_until(),

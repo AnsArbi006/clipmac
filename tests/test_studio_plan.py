@@ -20,3 +20,9 @@ class PlanTests(unittest.TestCase):
  def test_unknown_upload_blocks_estimates(self):
   s=self.state();s['jobs'][0]['status']='upload_unknown'
   self.assertTrue(all(r['estimated_at'] is None for r in build_plan(s,{'items':[]},10000)['items']))
+
+ def test_missing_channel_login_has_no_estimated_upload(self):
+  s=self.state();s['settings']['connected']=False
+  rows=build_plan(s,{'items':[]},10000)['items']
+  self.assertTrue(all(r['estimated_at'] is None for r in rows))
+  self.assertTrue(all('Anmeldung' in r['reason'] for r in rows))
