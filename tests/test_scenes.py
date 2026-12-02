@@ -40,3 +40,30 @@ class SceneTests(unittest.TestCase):
     def test_looking_down_does_not_change_layout(self):
         result = timeline_from_samples(samples([[CORNER]] * 4 + [[]] * 16 + [[CORNER]] * 4), 12)
         self.assertEqual([s["mode"] for s in result], ["split"])
+
+    def test_existing_reaction_video_face_is_not_a_fullcam_switch(self):
+        content = {"cx": .507, "cy": .453, "w": .205, "h": .45, "score": .91}
+        webcam = {"cx": .90, "cy": .11, "w": .044, "h": .105, "score": .91}
+        drifted_content = {**content, "cx": .510, "w": .209}
+        seq = samples([[content, webcam]] * 6 + [[drifted_content]] * 20)
+        result = timeline_from_samples(seq, 13)
+        self.assertEqual([s["mode"] for s in result], ["split"])
+        # Main-content detections must never become the camera crop.
+        self.assertGreater(result[0]["face"]["x"], .8)
+
+    def test_new_fullcam_geometry_after_reaction_remains_a_scene_switch(self):
+        content = {**FULL, "cx": .35, "w": .15, "h": .3}
+        fullcam = {**FULL, "w": .4, "h": .65}
+        seq = samples([[CORNER, content]] * 4 + [[fullcam]] * 4)
+        result = timeline_from_samples(seq, 4)
+        self.assertEqual([(s["start"], s["end"], s["mode"]) for s in result],
+                         [(0, 2, "split"), (2, 4, "fullcam")])
+
+    def test_content_face_is_not_carried_across_a_verified_fullcam_scene(self):
+        content = {**FULL, "cx": .35, "w": .15, "h": .3}
+        fullcam = {**FULL, "w": .4, "h": .65}
+        seq = samples([[CORNER, content]] * 4 + [[fullcam]] * 4
+                      + [[CORNER]] * 4 + [[content]] * 4)
+        result = timeline_from_samples(seq, 8)
+        self.assertEqual([s["mode"] for s in result],
+                         ["split", "fullcam", "split", "fullcam"])

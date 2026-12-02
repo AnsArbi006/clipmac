@@ -1,6 +1,6 @@
 # ClipMac – Übergabe für den nächsten Codex-Chat
 
-Stand: 30.11.2026. Diese Datei beschreibt Arbeitsorte, Entscheidungen und offene Abnahmen. Aktuelle Konten, Warteschlangen und Veröffentlichungen immer live prüfen; keine Zugangsdaten hier ablegen.
+Stand: 02.12.2026. Diese Datei beschreibt Arbeitsorte, Entscheidungen und offene Abnahmen. Aktuelle Konten, Warteschlangen und Veröffentlichungen immer live prüfen; keine Zugangsdaten hier ablegen.
 
 ## Wo anfangen?
 
@@ -14,7 +14,7 @@ Stand: 30.11.2026. Diese Datei beschreibt Arbeitsorte, Entscheidungen und offene
 | Bereich | Ort / Bedeutung |
 | --- | --- |
 | Quellcode | [AnsArbi006/clipmac](https://github.com/AnsArbi006/clipmac) |
-| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-015-channel-workflows` |
+| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-016-adaptive-discovery` |
 | Lokale Produktion | `~/Library/Application Support/ClipMac` |
 | Historischer Projektordner | `~/Documents/Codex/2026-11-17/frage-gibt-also-ich-hab-geh`; Wiederherstellungsquelle, kein zweiter Runtime-Start |
 | Lokales Dashboard | `http://127.0.0.1:8768` |
@@ -24,7 +24,7 @@ GitHub verwaltet den Quellcode. Google verbindet den YouTube-Zielkanal. Ein GitH
 
 ## Letzter ausdrücklich beauftragter Betriebsmodus
 
-- Papaplatte allein; die besten zehn Twitch-Clips der letzten sieben Tage nach Aufrufzahlen.
+- Papaplatte allein. Ab 02.12.2026: zunächst sieben Stunden; bei leerer Warteschlange schrittweise bis maximal 30 Tage zurückgehen. Beste noch unbekannte geeignete Clips nach Aufrufen, höchstens zehn neue Aufträge je Suche.
 - Bis zu drei Shorts pro Stunde; geeignete Clips nacheinander veröffentlichen. Kein Versprechen, dass immer drei geeignete neue Clips vorliegen.
 - Facecam oben etwa ein Drittel, Inhalt unten zwei Drittel; unsichere Schnitte nicht ungeprüft veröffentlichen.
 - Keine Telegram-Freigabe erforderlich. Bereits veröffentlichte Clips nicht duplizieren.
@@ -42,7 +42,7 @@ Diese Angaben sind ein Entscheidungsschnappschuss, keine Bestätigung des aktuel
 
 CM-014 speichert YouTube-Kanäle getrennt und bindet Jobs an ihr Ziel. CM-015 ergänzt eigene aktivierbare Kanalprofile, Beschreibungsvorlagen, Zielgruppenflag, früheste Veröffentlichungszeit und Import fertiger MP4-Dateien. Mehrere aktivierte Profile werden abwechselnd durch dieselben seriellen Worker bedient. Eine ausgewählte Dashboard-Ansicht deaktiviert andere aktivierte Profile nicht. Neue Konten verwenden den vorhandenen OAuth-Client; initiale Google-Einrichtung und Googles eigene Zustimmung bleiben erforderlich.
 
-Es gibt keine parallelen Encoder-Pipelines und keinen öffentlich erreichbaren Webdienst. Die echten zusätzlichen Kids-/Black-Stories-Kanäle sind noch nicht verbunden; Vorlage und Profil ersetzen die Anmeldung nicht. Lemo-Opuscar wurde als Quelle bestätigt. Die Integration übernimmt fertige lokale MP4-Dateien per Dashboard oder `scripts/import_finished_video.py`; der Generator wird weder installiert noch automatisch ausgeführt. Details: [Studio](docs/STUDIO.md) und [Lemo-Übergabe](docs/LEMO-HANDOFF.md).
+Es gibt keine parallelen Encoder-Pipelines und keinen öffentlich erreichbaren Webdienst. Am 02.12.2026 ist zusätzlich ein Kids-Kanal verbunden, sein Profil bleibt deaktiviert. Das Black-Stories-Konto ist noch nicht erfolgreich registriert; eine OAuth-Rückkehrseite allein bestätigt die Verbindung nicht. Lemo-Opuscar wurde als Quelle bestätigt. Die Integration übernimmt fertige lokale MP4-Dateien per Dashboard oder `scripts/import_finished_video.py`; der Generator wird weder installiert noch automatisch ausgeführt. Details: [Studio](docs/STUDIO.md) und [Lemo-Übergabe](docs/LEMO-HANDOFF.md).
 
 ## Verifikation und Übergabe
 
@@ -56,3 +56,15 @@ CM-015 ist lokal integriert und am 30.11.2026 um 01:23 Uhr nach Sicherung von Co
 - Lemo-Integration: fertige MP4-Datei per Dashboard oder CLI; keine installierte Generierungspipeline.
 
 Keine Tokens, Browserprofile, echte Lerndaten oder Kopien der produktiven Datenbank als Übergabe-Artefakte verwenden.
+
+## Aktueller Auftrag CM-016
+
+Leere Clip-Auswahl nach belegtem Top-10/Deduplizierungsproblem repariert. Optionaler profilbezogener Suchlauf erweitert bei leerer Warteschlange bis zur aktuellen Obergrenze; bekannte IDs/VOD-Überlappungen werden vor dem Top-Limit ausgeschlossen. Die Suche hört beim ersten Fenster mit geeigneten unbekannten Quellen auf, auch wenn weniger als zehn vorliegen. Facecam-Fehler bleiben eine getrennte Ursache; die Qualitätsprüfung wurde nicht entfernt. Ein bereits im Hauptinhalt sichtbares Gesicht löst beim Wegsehen/Aufstehen des Streamers nicht mehr allein einen falschen Fullcam-Wechsel aus. Die Gesichtserkennung identifiziert keine Personen und garantiert keinen guten Schnitt.
+
+- 209 Tests ausgeführt, 8 übersprungen, keine Fehler (Python 3.10.5); JS-Syntax und synthetische Desktop-/Mobilbedienung geprüft.
+- Produktion am 02.12.2026 um 12:22 Uhr nach Code-/SQLite-/Profilsicherung aktualisiert. Sicherung: `runtime/code-backups/adaptive-20261202-122202`; SQLite-Prüfung `ok`.
+- Originalprofil aktiv: nur Papaplatte, Basis 7 Stunden, Maximum 720 Stunden, Top10, bis zu drei je 60 Minuten. Kids bleibt deaktiviert. Automatik aktiv.
+- Erster echter Suchlauf: sieben Stunden ohne geeignete unbekannte Quellen, Erweiterung auf 24 Stunden, zehn neue Aufträge. Erster tatsächlicher Upload um 12:22:56 Uhr; drei neue Videos wurden über die YouTube-API als öffentlich und erfolgreich verarbeitet bestätigt. Anschließend zwei fertige Aufträge für das nächste Zeitfenster und fünf von der Facecam-Prüfung abgelehnte Quellen. Damit ist der zuvor leere Durchlauf bis zur Plattform live belegt, nicht dauerhaft fehlerfreier Betrieb.
+- Stichproben des ersten Renders zeigen richtige Streamer-Kamera und Drittelaufteilung. Originalbanner bleiben im Bild, Untertitel können sie überlagern. Videochat mit mehreren Gesichtern und Kopfbewegungen bleiben Grenzen; einige neue Quellen werden weiterhin von der unveränderten strengen Facecam-Prüfung gesperrt.
+- Stichproben der weiteren zwei veröffentlichten Clips zeigen ebenfalls Papaplatte oben. Ein aus dem allgemeinen Streamtitel abgeleiteter Werwolf-Titel beschreibt den tatsächlichen Reaction-Inhalt ungenau; Metadatenqualität bleibt ein eigener Verbesserungsbedarf.
+- [Draft-PR #8](https://github.com/AnsArbi006/clipmac/pull/8) basiert auf CM-015 / PR #7. Weitere Angaben und Rückweg: [STUDIO.md](docs/STUDIO.md). Dieser Branch benötigt Review; kein Merge ausgeführt.

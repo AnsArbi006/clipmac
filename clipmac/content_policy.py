@@ -2,7 +2,22 @@
 from datetime import datetime, timedelta, timezone
 
 
-def rejection_reason(clip, cfg, now=None):
+def adaptive_search_enabled(cfg):
+    return cfg.get("auto_expand_lookback") is True and cfg.get("content_type", "clips") == "clips"
+
+
+def discovery_windows(cfg):
+    """Use the configured base, then the next steps, ending at the exact cap."""
+    base = cfg["lookback_hours"]
+    if not adaptive_search_enabled(cfg):
+        return [base]
+    cap = cfg.get("max_lookback_hours", 720)
+    if type(base) is not int or type(cap) is not int or not 1 <= base <= cap <= 720:
+        raise ValueError("Suchfenster müssen zwischen 1 und 720 Stunden liegen; Maximum mindestens Startfenster.")
+    return sorted({base, cap, *(h for h in (24, 72, 168, 336, 720) if base < h < cap)})
+
+
+def rejection_reason(clip, cfg, now=None, *, allow_discovery_horizon=True):
     # Only the validated raw-file importer creates this source kind. Twitch
     # category, streamer and freshness filters do not apply to finished imports.
     if clip.get("source_kind") == "manual_import":
@@ -20,13 +35,23 @@ def rejection_reason(clip, cfg, now=None):
             raise ValueError("missing timezone")
     except (KeyError, ValueError, TypeError, AttributeError):
         return "Clip-Alter nicht verifizierbar."
-    if not now - timedelta(hours=cfg["lookback_hours"]) <= created <= now:
+    hours = cfg["lookback_hours"]
+    if allow_discovery_horizon and adaptive_search_enabled(cfg):
+        horizon = clip.get("discovery_lookback_hours")
+        cap = cfg.get("max_lookback_hours", 720)
+        if type(cap) is not int or not 1 <= cap <= 720 or cap < hours:
+            return "Maximales Clip-Alter ist ungültig konfiguriert."
+        # A recorded selection may widen only this job's freshness gate, never
+        # discovery ranking. Lowering the current cap always takes effect.
+        if type(horizon) is int and 1 <= horizon <= 720:
+            hours = max(hours, min(horizon, cap))
+    if not now - timedelta(hours=hours) <= created <= now:
         return "Clip liegt außerhalb des aktuellen Zeitfensters."
     return ""
 
 
 def ranked_pool(clips, cfg, limit, now=None):
-    eligible = [c for c in clips if not rejection_reason(c, cfg, now)]
+    eligible = [c for c in clips if not rejection_reason(c, cfg, now, allow_discovery_horizon=False)]
     ranked = sorted(eligible, key=lambda c: (-int(c.get("view_count", 0)), c["id"]))
     if cfg.get("selection_scope", "per_streamer") == "global":
         return ranked[:limit]

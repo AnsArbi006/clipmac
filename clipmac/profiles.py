@@ -16,7 +16,9 @@ FIELDS = {
     'publish_enabled', 'publish_interval_minutes', 'publish_batch_size',
     'publish_batch_interval_minutes', 'poll_minutes', 'facecam', 'facecam_share',
     'require_split_facecam', 'description_template', 'made_for_kids', 'content_type',
+    'auto_expand_lookback', 'max_lookback_hours',
 }
+PROFILE_DEFAULTS = {'auto_expand_lookback': False, 'max_lookback_hours': 720}
 
 
 def _read():
@@ -36,9 +38,13 @@ def _seed():
     for account in available['items']:
         channel_id = account['id']
         if channel_id in data['profiles']:
+            for key, value in PROFILE_DEFAULTS.items():
+                if key not in data['profiles'][channel_id]:
+                    data['profiles'][channel_id][key] = value
+                    changed = True
             continue
         initial = not data['profiles'] and channel_id == cfg.get('channel_id')
-        value = {key: deepcopy(cfg[key]) for key in FIELDS if key in cfg}
+        value = {**PROFILE_DEFAULTS, **{key: deepcopy(cfg[key]) for key in FIELDS if key in cfg}}
         value.update(channel_id=channel_id, enabled=initial, description_template='',
                      made_for_kids=False, content_type='clips')
         if not initial:
@@ -65,10 +71,10 @@ def _validate(changes):
     if not isinstance(changes, dict) or not changes.keys() <= FIELDS:
         raise ValueError('Unbekanntes Profilfeld.')
     result = deepcopy(changes)
-    for key in {'enabled', 'publish_enabled', 'facecam', 'require_split_facecam', 'made_for_kids'} & changes.keys():
+    for key in {'enabled', 'publish_enabled', 'facecam', 'require_split_facecam', 'made_for_kids', 'auto_expand_lookback'} & changes.keys():
         if type(changes[key]) is not bool:
             raise ValueError(f'{key}: Bitte Ja oder Nein auswählen.')
-    for key, low, high in [('lookback_hours',1,720), ('top_per_streamer',1,20),
+    for key, low, high in [('lookback_hours',1,720), ('max_lookback_hours',1,720), ('top_per_streamer',1,20),
                          ('publish_interval_minutes',0,1440), ('publish_batch_size',1,20),
                          ('publish_batch_interval_minutes',1,1440), ('poll_minutes',1,1440)]:
         if key in changes and (type(changes[key]) is not int or not low <= changes[key] <= high):
@@ -105,7 +111,11 @@ def save(channel_id, changes):
         data, available = _seed()
         if channel_id not in {a['id'] for a in available['items']}:
             raise ValueError('Diesen YouTube-Kanal bitte zuerst verbinden.')
-        data['profiles'][channel_id].update(changes)
+        value = {**data['profiles'][channel_id], **changes}
+        if (value.get('auto_expand_lookback') is True and value.get('content_type', 'clips') == 'clips'
+                and value['max_lookback_hours'] < value['lookback_hours']):
+            raise ValueError('Das maximale Suchalter muss mindestens so groß wie das Startfenster sein.')
+        data['profiles'][channel_id] = value
         atomic_json(RUNTIME / 'channel_profiles.json', data, private=True)
     return next(p for p in list_profiles() if p['channel_id'] == channel_id)
 
