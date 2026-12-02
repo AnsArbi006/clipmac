@@ -125,11 +125,15 @@ class Engine:
     def discover(self, top_per_streamer=None, cfg=None):
         require_live("Twitch-Abfrage")
         from twitch_api import TwitchApiClient
+        from .content_policy import adaptive_search_enabled
         explicit = cfg is not None
-        cfg, creds = cfg or settings(), secrets()
+        cfg = cfg or settings()
         limit = cfg["top_per_streamer"] if top_per_streamer is None else top_per_streamer
         if not isinstance(limit, int) or not 1 <= limit <= 20:
             raise ValueError("Pro Kanal sind 1–20 Top-Clips möglich.")
+        if adaptive_search_enabled(cfg):
+            return self._discover_adaptive(cfg, limit, explicit)
+        creds = secrets()
         client = TwitchApiClient(creds["client_id"], creds["client_secret"])
         broadcasters = client.resolve_broadcasters(cfg["streamers"])
         end = datetime.now(timezone.utc)
@@ -173,6 +177,89 @@ class Engine:
         return {"start": start.isoformat(), "end": end.isoformat(), "limit": limit,
                 "scope": scope, "channels": summary, "added": added}
 
+    def _discovery_backlog(self, cfg):
+        """Only this target's unfinished work blocks adaptive replenishment."""
+        statuses = {"queued", "downloading", "editing", "ready", "uploading", "upload_unknown"}
+        owner = cfg.get("channel_id", "")
+        return [j for j in self.store.rows() if j["status"] in statuses
+                and (j.get("target_channel_id") or "") in ("", owner)]
+
+    def _discover_adaptive(self, cfg, limit, explicit):
+        from twitch_api import TwitchApiClient
+        from .content_policy import discovery_windows, ranked_pool
+
+        windows = discovery_windows(cfg)
+        end = datetime.now(timezone.utc)
+        scope = "insgesamt" if cfg.get("selection_scope") == "global" else "je Kanal"
+        label = cfg.get("channel_title") or cfg.get("channel_id") or "Kanal"
+        summary = {"start": (end - timedelta(hours=windows[0])).isoformat(),
+                   "end": end.isoformat(), "limit": limit, "scope": scope,
+                   "channels": {}, "added": 0, "search_windows": [],
+                   "search_horizon_hours": None, "reason": "exhausted"}
+        backlog = self._discovery_backlog(cfg)
+        if backlog:
+            self.store.log(f"Adaptive Suche {label}: {len(backlog)} offene Aufträge; keine neue Suche oder Erweiterung.")
+            return {**summary, "reason": "backlog", "backlog": len(backlog)}
+        if not self.active.is_set():
+            return {**summary, "reason": "paused"}
+        creds = secrets()
+        client = TwitchApiClient(creds["client_id"], creds["client_secret"])
+        broadcasters = client.resolve_broadcasters(cfg["streamers"])
+        for hours in windows:
+            if not self.active.is_set():
+                return {**summary, "reason": "paused"}
+            start = end - timedelta(hours=hours)
+            window_cfg = {**cfg, "lookback_hours": hours}
+            all_clips, channels = {}, {}
+            for login in cfg["streamers"]:
+                if not self.active.is_set():
+                    return {**summary, "reason": "paused"}
+                if login not in broadcasters:
+                    self.store.log(f"Twitch-Kanal nicht gefunden: {login}")
+                    continue
+                clips = client.get_clips_for_broadcaster(broadcasters[login], start, end)
+                channels[login] = {"found": len(clips)}
+                for source in clips:
+                    clip = {**source, "streamer_login": login}
+                    # These local fields are never trusted from an API response.
+                    clip.pop("discovery_lookback_hours", None)
+                    clip.pop("source_kind", None)
+                    all_clips.setdefault(clip["id"], clip)
+            eligible = ranked_pool(list(all_clips.values()), window_cfg, max(1, len(all_clips)), end)
+            unseen = select_clips(eligible, self.store.known_clips(), max(1, len(eligible)), start, end)
+            # Deduplicate and reject VOD overlap before spending any top slots.
+            selected = ranked_pool(unseen, window_cfg, limit, end)
+            for login in channels:
+                channels[login].update(matching=sum(c["streamer_login"] == login for c in eligible),
+                    top_ids=[c["id"] for c in selected if c["streamer_login"] == login])
+            summary["search_windows"].append(hours)
+            summary.update(start=start.isoformat(), channels=channels)
+            self.store.log(f"Adaptive Suche {label}: letzte {hours} Stunden, {len(eligible)} passende Clips, "
+                           f"{len(unseen)} unbekannt ohne Überlappung, {len(selected)} ausgewählt.")
+            if not selected:
+                continue
+            game_ids = sorted({c.get("game_id") for c in selected if c.get("game_id")})
+            games = {}
+            if game_ids:
+                games = {g["id"]: g["name"] for g in client._helix_get("/games", [("id", g) for g in game_ids]).get("data", [])}
+            # A manual import or another caller may have queued work during I/O.
+            backlog = self._discovery_backlog(cfg)
+            if backlog:
+                self.store.log(f"Adaptive Suche {label}: inzwischen {len(backlog)} offene Aufträge; Auswahl nicht hinzugefügt.")
+                return {**summary, "reason": "backlog", "backlog": len(backlog)}
+            if not self.active.is_set():
+                return {**summary, "reason": "paused"}
+            for clip in selected:
+                if not explicit and settings().get("channel_id", "") != cfg.get("channel_id", ""):
+                    return {**summary, "reason": "channel_changed"}
+                clip.update(game_name=games.get(clip.get("game_id"), ""), discovery_lookback_hours=hours)
+                summary["added"] += self.store.add(clip, target_channel_id=cfg.get("channel_id", ""))
+            summary.update(search_horizon_hours=hours, reason="selected")
+            self.store.log(f"Adaptive Suche {label}: Top {limit} {scope} aus {hours} Stunden, {summary['added']} neu.")
+            return summary
+        self.store.log(f"Adaptive Suche {label}: bis {windows[-1]} Stunden keine geeigneten unbekannten Clips gefunden.")
+        return summary
+
     def hold_ineligible(self, cfg=None):
         from .content_policy import facecam_reason, rejection_reason
         cfg = cfg or settings()
@@ -189,17 +276,25 @@ class Engine:
                 self.store.update(job["id"], "policy_blocked", error=reason)
 
     def process_one(self, job, cfg=None):
+        explicit = cfg is not None
         cfg = cfg or settings()
         if (job.get("target_channel_id") or "") not in ("", cfg.get("channel_id", "")):
             return
         from .content_policy import facecam_reason, rejection_reason
-        reason = rejection_reason(job["clip"], cfg)
-        if reason:
-            if self.store.transition(job["id"], "queued", "policy_blocked"):
-                self.store.update(job["id"], "policy_blocked", error=reason)
-            return
-        if not self.store.transition(job["id"], "queued", "downloading"):
-            return
+        with self.auth_lock:
+            # A profile may have been tightened since the worker selected it.
+            if explicit:
+                fresh_cfg = profiles.config_for(cfg.get("channel_id"))
+                if not fresh_cfg or not fresh_cfg.get("enabled", True) or fresh_cfg.get("channel_id") != cfg.get("channel_id"):
+                    return
+                cfg = fresh_cfg
+            reason = rejection_reason(job["clip"], cfg)
+            if reason:
+                if self.store.transition(job["id"], "queued", "policy_blocked"):
+                    self.store.update(job["id"], "policy_blocked", error=reason)
+                return
+            if not self.store.transition(job["id"], "queued", "downloading"):
+                return
         clip = job["clip"]
         directory = RUNTIME / "clips" / clip["id"]
         directory.mkdir(parents=True, exist_ok=True)

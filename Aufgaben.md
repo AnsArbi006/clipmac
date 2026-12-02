@@ -1,12 +1,12 @@
 # ClipMac – Arbeitsaufträge für die Weiterentwicklung
 
-Stand: 30.11.2026 (CM-014/CM-015 ergänzt; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
+Stand: 02.12.2026 (CM-016 ergänzt; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
 
 ## Verbindliche Entscheidungen
 
 - Nur lokale KI-Inferenz; keine kostenpflichtigen KI-APIs. Gegenwärtig keine eigene Trainingspipeline.
 - Mac-Pfad: neue Rankings zunächst nur zum Vergleich. Ausnahme CM-012: eigenständiger Windows-Live-Pfad mit automatischer Veröffentlichung geeigneter Highlights, ausdrücklich beauftragt am 20.11.2026.
-- Aktueller Mac-Auftrag: Papaplatte, letzte sieben Tage, Top zehn nach Twitch-Aufrufen, bis zu drei Shorts pro Stunde, keine Telegram-Freigabe. Das frühere GTA-6-Profil ist historisch; aktuelle Betreiber-Einstellungen vor Änderungen prüfen. Windows-CM-012 besitzt eigene Recorder, Daten und Uploadqueue; keine geräteübergreifende Koordination.
+- Aktueller Mac-Auftrag (02.12.2026): Papaplatte, zunächst sieben Stunden und bei leerer Warteschlange schrittweise bis höchstens 30 Tage erweitern. Höchstens zehn neue geeignete Clips je Suche nach Twitch-Aufrufen, bis zu drei Shorts pro Stunde, keine Telegram-Freigabe. Das frühere GTA-6-Profil ist historisch; aktuelle Betreiber-Einstellungen vor Änderungen prüfen. Windows-CM-012 besitzt eigene Recorder, Daten und Uploadqueue; keine geräteübergreifende Koordination.
 - Subjektives Feedback, technische Defekte, Modellvorschläge und Plattform-Performance getrennt speichern und anzeigen.
 - Keine Behauptung „Shadowban“, „viral“ oder „besserer Schnitt“ allein aus niedrigen/hohen Views.
 - Keine echten Uploads, Kontoverbindungen oder Löschungen zur Entwicklung. Synthetischer Modus und Mock-APIs; reale Abnahme durch den Betreiber separat.
@@ -35,6 +35,7 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 | CM-012 | P1 | Windows-Live-Highlights mit eigenem Dashboard und Upload | L | CM-000 | Spezifikation aktualisiert |
 | CM-014 | P1 | Studio-Dashboard, mehrere YouTube-Verbindungen und Veröffentlichungsplan | L | CM-000 | Zur Prüfung |
 | CM-015 | P1 | Aktivierte Kanalprofile, Zielgruppenflag und fertige Lemo-MP4-Imports | L | CM-014 | Zur Prüfung |
+| CM-016 | P0 | Leere Clipauswahl beheben und Suchzeitraum automatisch erweitern | M | CM-015 | Zur Prüfung |
 
 **Aktueller Auftrag vom 30.11.2026: CM-014/CM-015. Übergabe: [CODEX.md](CODEX.md), Details: [docs/STUDIO.md](docs/STUDIO.md). Lokales Deployment bestätigt; weitere echte Konten und Lemo-Export noch nicht live abgenommen.**
 
@@ -261,3 +262,15 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 **Lemo:** Quelle `lemomo-ai/lemo-opuscar` vom Nutzer bestätigt. Umgesetzt wird die Übergabe fertiger MP4-Dateien und ein lokales Importscript; keine Installation oder Ausführung des Generators, kein Exportordner-Watcher und keine automatische Inhaltserzeugung. Siehe [Lemo-Übergabe](docs/LEMO-HANDOFF.md). Echte zusätzliche Kids-/Black-Stories-Konten und eine tatsächliche Lemo-Exportdatei sind noch nicht verbunden beziehungsweise abgenommen.
 
 **Abnahme:** synthetische Mehrkanal-/Fehlerisolation, atomare Terminprüfung, aktuelles Zielgruppenflag am Upload, Größenlimit und eingeschränkter ffprobe-Aufruf, Deduplizierung je Zielkanal sowie Wiederherstellung fehlender noch nicht veröffentlichter Importdateien. Keine echten Konten oder Uploads allein durch UI-/Mock-Tests als verifiziert melden. Verifikationsstand und verbleibende echte Konto-/Lemo-Abnahme: [Studio](docs/STUDIO.md).
+
+## CM-016 – Adaptive Clip-Suche bei leerer Warteschlange
+
+**Status:** Zur Prüfung. Branch `task/CM-016-adaptive-discovery`. Lokal implementiert und am 02.12.2026 produktiv bereitgestellt; Review und Merge stehen aus.
+
+**Problem:** Eine feste Top-Liste wurde vor der Deduplizierung begrenzt. Bereits bekannte oder fehlgeschlagene Spitzenclips belegten damit wiederholt alle Auswahlplätze. Eine leere Warteschlange wurde nicht mit geeigneten unbekannten Clips aufgefüllt.
+
+**Auftrag vom 02.12.2026:** Neue Clips zunächst in sieben Stunden suchen; wenn keine geeigneten unbekannten Clips vorliegen, den Zeitraum schrittweise erweitern. Obergrenze 30 Tage, maximal zehn neue Aufträge je Suche, bisheriger Uploadtakt und strenge Facecam-Prüfung bleiben bestehen.
+
+**Umsetzung:** Profilbezogene Option `auto_expand_lookback` und `max_lookback_hours`; stufenweise Suche; bekannte Clips, Löschquittungen und VOD-Überlappungen vor Ranking ausschließen. Bei vorhandener Warteschlange kein weiteres Auffüllen. Suchhorizont am ausgewählten Clip dokumentieren und beim Verarbeiten und Veröffentlichen gegen aktuelle Regeln prüfen. Keine Wiederbelebung alter Fehlversuche oder Sperren.
+
+**Abnahme:** Synthetische Tests für dedupliziertes Ranking, kürzestes passendes Zeitfenster, Cap, geänderte Frist vor Upload, kanalbezogenen Rückstau und deaktivierten Modus. Reale Uploadbestätigung und verbleibende Schnittfehler getrennt dokumentieren.

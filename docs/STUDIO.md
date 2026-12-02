@@ -1,6 +1,6 @@
 # ClipMac Studio: Konten und Veröffentlichungsübersicht
 
-Stand: 30.11.2026. Spezifikation und Abnahmegrenzen für CM-014/CM-015. Lokal integriert und bereitgestellt. Mock-Tests, lokale UI-/Migrationsprüfung und noch offene echte Konto-/Lemo-Abnahme werden unten getrennt ausgewiesen.
+Stand: 02.12.2026. Spezifikation und Abnahmegrenzen für CM-014/CM-015/CM-016. Lokal integriert und bereitgestellt. Mock-Tests, lokale UI-/Migrationsprüfung und echte Betriebsnachweise werden unten getrennt ausgewiesen.
 
 ## Ein neues YouTube-Konto verbinden
 
@@ -25,6 +25,12 @@ Jeder wartende Job soll an seinen Zielkanal gebunden sein. Ein Wechsel des aktiv
 
 Der Import der bisherigen Einzelkonto-Konfiguration muss idempotent erfolgen: Bestehende Zugänge und Veröffentlichungsquittungen bleiben erhalten; die Migration darf keine zweite Veröffentlichung auslösen.
 
+## Automatisches Erweitern der Clip-Suche (CM-016)
+
+Im Kanalprofil lässt sich „Suchzeitraum bei leerer Warteschlange erweitern“ einschalten. Das Startfenster bleibt frei wählbar; die Obergrenze beträgt höchstens 30 Tage. Bei sieben Stunden startet die Suche mit 7, danach bei Bedarf 24, 72, 168, 336 und 720 Stunden, jeweils nur bis zur gewählten Grenze. Sobald geeignete unbekannte Quellen vorhanden sind, endet die Erweiterung. Die automatische Schnittprüfung folgt erst danach und kann einzelne Clips weiterhin ablehnen.
+
+In diesem optionalen Modus werden bekannte Clip-IDs und überlappende VOD-Abschnitte vor dem Top-Limit entfernt. Veröffentlichte, gelöschte oder fehlgeschlagene Jobs werden nicht wiederbelebt. Solange im betreffenden Kanal noch offene Aufträge liegen, wird kein weiterer Vorrat angelegt. Der verwendete Suchhorizont bleibt am Clip gespeichert; Verarbeitung und Upload beachten weiterhin die aktuellen Profilregeln. Ein kleineres Maximum oder das Ausschalten der Erweiterung kann daher bereits wartende ältere Clips sperren. Andere Kanalprofile bleiben unverändert.
+
 ## Was die Übersicht zeigen soll
 
 | Anzeige | Bedeutung |
@@ -41,7 +47,7 @@ Eine Schätzung ist keine garantierte Veröffentlichung. Verarbeitungsdauer, feh
 
 ## Fertige Filme und Lemo-Übergabe
 
-Die Kids-/Black-Stories-Vorlagen bereiten Regeln vor, erzeugen aber weder einen Google-Kanal noch ein Video. Die zusätzlichen echten Konten müssen noch angemeldet werden. Die Einstufung „Für Kinder“ ist ausdrücklich im Profil zu prüfen; sie wird unmittelbar vor Veröffentlichung für den Zielkanal erneut übernommen.
+Die Kids-/Black-Stories-Vorlagen bereiten Regeln vor, erzeugen aber weder einen Google-Kanal noch ein Video. Eine zusätzliche Anmeldung muss erfolgreich registriert sein. Am 02.12.2026 ist ein Kids-Konto verbunden, aber deaktiviert; das Story-Konto noch nicht registriert. Die Einstufung „Für Kinder“ ist ausdrücklich im Profil zu prüfen; sie wird unmittelbar vor Veröffentlichung für den Zielkanal erneut übernommen.
 
 [Die Lemo-Übergabe](LEMO-HANDOFF.md) verwendet fertige lokale MP4-Dateien: im Dashboard importieren oder `scripts/import_finished_video.py` aus dem Generator-Ablauf aufrufen. Lemo selbst wird nicht installiert oder gestartet. Akzeptiert werden MP4-Dateien mit Videospur, Hochformat oder quadratischem Bild, mehr als null bis maximal 180 Sekunden und bis zu 500 MiB. Ton ist optional und wird als vorhanden/fehlend ausgewiesen.
 
@@ -104,3 +110,14 @@ Die automatisierten Nachweise verwenden synthetische Konten; sie belegen keine w
 - Die zusätzlichen echten Kids-/Black-Stories-Kanäle sind noch nicht verbunden. Kein echter Lemo-Export übernommen und kein Generator installiert.
 
 Rollback: Automatik pausieren, laufende Jobs abschließen lassen und den Server stoppen. Den gesicherten Code zurückkopieren; die additive Datenbankspalte darf bestehen bleiben. Nach neuen Veröffentlichungen niemals eine alte Datenbank über die aktuelle kopieren, sonst fehlen Quittungen. CM-014 kennt nur das ausgewählte Konto; nach Rücknahme des Mehrkanalbetriebs weitere Profile nicht als weiterlaufend darstellen.
+
+## CM-016-Integrationsprüfung am 02.12.2026
+
+- 209 Tests ausgeführt, acht bestehende TikTok-Tests ohne separate Umgebung übersprungen, keine Fehler. Zwölf neue Adaptive-Search-Regressionen und drei Szenenregressionen.
+- Synthetische Browserprüfung auf 1512px und 390px: Profilwechsel, Speichern/Wiederladen, Obergrenzen und ausgeblendete Twitch-Felder für Importprofile; kein horizontaler Überlauf oder JS-Fehler. JS-Syntax geprüft.
+- Produktion um 12:22 Uhr nach Sicherung `runtime/code-backups/adaptive-20261202-122202` aktualisiert; SQLite `quick_check=ok`, ein Listener auf Port 8768. Automatik aktiv, nur das bisherige Clip-Profil aktiviert, Kids deaktiviert.
+- Live-Suche hat nach leerem Sieben-Stunden-Fenster auf 24 Stunden erweitert und zehn neue Aufträge angelegt. Eine neue Veröffentlichung wurde danach direkt über die YouTube-API als öffentlich und erfolgreich verarbeitet bestätigt. Keine Tokens, Datenbank oder Medien im Repository.
+- Kamerastichproben des ersten neuen Renders sind korrekt zugeordnet. Ein Werbebanner aus der Quelle bleibt sichtbar und kann eigene Untertitel überlagern. Die geometrische Gesichtserkennung identifiziert keine Personen; Videochat mit mehreren Teilnehmern bleibt problematisch. Einige Clips scheitern weiterhin an der strengen Facecam-Prüfung.
+- Das erste passende Suchfenster kann weniger als zehn Clips enthalten. Größere Fenster benötigen mehrere vollständige Twitch-Abfragen, ohne neuen Cache. Ein offener oder unklarer Job verhindert bewusst weiteres Auffüllen desselben Kanals. Altersfristen laufen weiter; bei späterem Upload oder engeren Regeln kann ein Job gesperrt werden.
+
+Rückweg CM-016: Automatik pausieren und laufende Jobs abschließen lassen, Server stoppen, gesicherten Code zurückkopieren. Die aktuelle Datenbank inklusive neuer Uploadquittungen behalten. Profilfelder und Clip-Marker sind additiv; der alte Code kann die erweiterten Altersgrenzen nicht anwenden und kann ältere neue Aufträge deshalb sperren. Danach Regeln und Status prüfen und die Automatik gezielt wieder starten.
