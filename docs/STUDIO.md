@@ -1,6 +1,6 @@
 # ClipMac Studio: Konten und Veröffentlichungsübersicht
 
-Stand: 02.12.2026. Spezifikation und Abnahmegrenzen für CM-014/CM-015/CM-016. Lokal integriert und bereitgestellt. Mock-Tests, lokale UI-/Migrationsprüfung und echte Betriebsnachweise werden unten getrennt ausgewiesen.
+Stand: 07.12.2026. Spezifikation und Abnahmegrenzen für CM-014 bis CM-017. Alle vier Ausbaustufen sind lokal integriert und bereitgestellt. Mock-Tests, lokale UI-/Migrationsprüfung und echte Betriebsnachweise werden unten getrennt ausgewiesen.
 
 ## Ein neues YouTube-Konto verbinden
 
@@ -31,6 +31,20 @@ Im Kanalprofil lässt sich „Suchzeitraum bei leerer Warteschlange erweitern“
 
 In diesem optionalen Modus werden bekannte Clip-IDs und überlappende VOD-Abschnitte vor dem Top-Limit entfernt. Veröffentlichte, gelöschte oder fehlgeschlagene Jobs werden nicht wiederbelebt. Solange im betreffenden Kanal noch offene Aufträge liegen, wird kein weiterer Vorrat angelegt. Der verwendete Suchhorizont bleibt am Clip gespeichert; Verarbeitung und Upload beachten weiterhin die aktuellen Profilregeln. Ein kleineres Maximum oder das Ausschalten der Erweiterung kann daher bereits wartende ältere Clips sperren. Andere Kanalprofile bleiben unverändert.
 
+## Höchstens zehn Veröffentlichungen am Tag (CM-017)
+
+Die neueste Vorgabe vom 06.12.2026 gilt für den Papaplatte-Betrieb: höchstens zehn Veröffentlichungen je Kalendertag in der Zeitzone `Europe/Berlin`, zusätzlich höchstens drei pro Stunde. Das sind zwei gleichzeitige Grenzen. Ein Suchlauf darf weiterhin bis zu zehn neue Aufträge liefern; mehrere Suchläufe erhalten dadurch kein zusätzliches Tagesbudget. Das Kids-Profil bleibt deaktiviert.
+
+Gemeint sind YouTube-Uploads dieser ClipMac-Installation je Zielprofil. Manuelle oder andere externe Uploads und der separate Windows-Worker werden nicht durch API-Abgleich in diesen Zähler aufgenommen. Der angezeigte Verbrauch ist somit kein vollständiger Zähler des YouTube-Kanals; das lokale Limit ist auch keine von YouTube vorgegebene Plattformgrenze.
+
+CM-017 ergänzt das Profilfeld `daily_publish_limit` mit Standard zehn. Die dauerhafte Zählung in `publication_ledger` berücksichtigt bestätigte heutige Uploads, vorsichtig auch private Videos, und reservierte, möglicherweise bereits übermittelte Uploads. Sie bleibt unabhängig von sichtbaren Jobkarten erhalten: Löschen, Neustarten oder Wechseln der Ansicht erzeugt keine neuen Plätze. Die Reservierung wird vor dem Upload zusammen mit der aktuellen Zielbindung atomar geprüft. Ein unklarer Ausgang wird erst nach eindeutiger Klärung freigegeben.
+
+Ältere Löschquittungen ohne belegten Veröffentlichungszeitpunkt dürfen nur konservativ anhand ihres Löschdatums berücksichtigt werden. Diese Ersatzzählung ist kein Nachweis einer Veröffentlichung an genau diesem Tag; neue Verbrauchsquittungen müssen den tatsächlichen Uploadablauf getrennt festhalten.
+
+Um 00:00 Uhr in Europe/Berlin beginnt der nächste Kalendertag; das ist kein rollendes 24-Stunden-Fenster. Sommer- und Winterzeit berücksichtigen. Nicht verwendete Plätze werden nicht zusätzlich auf den nächsten Tag übertragen. Wartende Clips unterliegen weiterhin Alter, Stundenpaketen, Facecam-Prüfung, Konto- und Plattformstatus; es gibt keine Aufholserie für ausgefallene Tage.
+
+Dashboard und Plan zeigen Tagesverbrauch, verbleibende Plätze und das Warten bis zum nächsten Tag. Termine bleiben Schätzungen. Ein erreichtes Tageslimit ist von einer abgelaufenen Google-Anmeldung zu unterscheiden. Nachweise zu CM-017 stehen am Ende dieses Dokuments.
+
 ## Was die Übersicht zeigen soll
 
 | Anzeige | Bedeutung |
@@ -40,6 +54,7 @@ In diesem optionalen Modus werden bekannte Clip-IDs und überlappende VOD-Abschn
 | Zielkanal | Wohin genau dieser Job gehört, unabhängig von einer späteren Auswahl |
 | Bereit / in Verarbeitung | Tatsächlicher lokaler Jobstatus |
 | Geplantes Zeitfenster | Schätzung anhand vorhandener Queue und Veröffentlichungsregeln |
+| Tagesbudget (CM-017) | Verbrauch und Restplätze pro Kanal für den Berliner Kalendertag; nach Ausschöpfung Wartegrund anzeigen |
 | Veröffentlicht | Plattform-ID und bekannter Uploadstatus; Verarbeitung oder Sichtbarkeit gegebenenfalls gesondert benennen |
 | Blockiert | Konkreter Grund und nächste sinnvolle Aktion |
 
@@ -123,3 +138,15 @@ Rollback: Automatik pausieren, laufende Jobs abschließen lassen und den Server 
 - Lieferung als [Draft-PR #8](https://github.com/AnsArbi006/clipmac/pull/8), auf CM-015 / PR #7 aufgebaut. Kein Merge.
 
 Rückweg CM-016: Automatik pausieren und laufende Jobs abschließen lassen, Server stoppen, gesicherten Code zurückkopieren. Die aktuelle Datenbank inklusive neuer Uploadquittungen behalten. Profilfelder und Clip-Marker sind additiv; der alte Code kann die erweiterten Altersgrenzen nicht anwenden und kann ältere neue Aufträge deshalb sperren. Danach Regeln und Status prüfen und die Automatik gezielt wieder starten.
+
+## CM-017 – Verifikation und Deployment am 07.12.2026
+
+- 231 Tests ausgeführt, acht bestehende TikTok-Umgebungstests übersprungen, keine Fehler. 14 neue Tageslimit-Tests, Profilmigration und Studio-Planung enthalten.
+- Synthetisch geprüft: neun auf zehn Uploads, blockierter elfter Versuch, private Uploads, konkurrierende letzte Plätze, aktuelle Limitänderung nach OAuth, unbekannte Ausgänge, eindeutige Ablehnung, Löschung, Neustart, Migration mit bereits überschrittenem Budget und getrennte Zielkanäle.
+- Berliner Mitternacht und Sommer-/Winterzeit berücksichtigt; längere bestehende Paketpausen bleiben gültig. Bestehende reine Stundenanker-Tests verwenden nun den getrennten Stundenberechner.
+- Dashboard bei 1512px und 390px mit synthetischen Antworten geprüft: Speichern/Wiederladen, Kanalwechsel, Limits, Reservierungen und keine falschen heutigen Plantermine. Kein JS-Fehler oder horizontaler Überlauf. JavaScript-Syntax geprüft.
+- Produktive Sicherung `runtime/code-backups/daily-limit-20261207-000302`, Bereitstellung um 00:03 Uhr. SQLite `quick_check=ok`, ein Listener auf Port 8768, produktive Laufzeitdateien stimmen mit dem getesteten Code überein.
+- Additive Migration erhielt 186 bestätigte Uploaddatensätze und 78 historische Löschquittungen. Live-Status am 07.12.2026: Limit zehn, null verbraucht/reserviert, zehn verfügbar. Originalprofil und Automatik aktiv, Kids deaktiviert. Keine echten Testuploads zum Füllen des Budgets.
+- Der separate Kontotest bestätigt weiterhin „YouTube-Anmeldung abgelaufen oder widerrufen“. Keine neue OAuth-Freigabe oder erfolgreiche Wiederveröffentlichung als Teil dieses Auftrags. Tageslimit und Anmeldung bleiben getrennte Befunde.
+
+Rückweg: aktuelle Datenbank und Verbrauchsquittungen erhalten. Der vorherige Code kennt das Tageslimit nicht; bei Rücknahme die Automatik pausiert lassen, bis eine gleichwertige Tagesgrenze aktiv ist. Keine alte Datenbank über seitdem entstandene Quittungen kopieren.

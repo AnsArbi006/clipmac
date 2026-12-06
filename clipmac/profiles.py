@@ -16,9 +16,9 @@ FIELDS = {
     'publish_enabled', 'publish_interval_minutes', 'publish_batch_size',
     'publish_batch_interval_minutes', 'poll_minutes', 'facecam', 'facecam_share',
     'require_split_facecam', 'description_template', 'made_for_kids', 'content_type',
-    'auto_expand_lookback', 'max_lookback_hours',
+    'auto_expand_lookback', 'max_lookback_hours', 'daily_publish_limit',
 }
-PROFILE_DEFAULTS = {'auto_expand_lookback': False, 'max_lookback_hours': 720}
+PROFILE_DEFAULTS = {'auto_expand_lookback': False, 'max_lookback_hours': 720, 'daily_publish_limit': 10}
 
 
 def _read():
@@ -76,7 +76,8 @@ def _validate(changes):
             raise ValueError(f'{key}: Bitte Ja oder Nein auswählen.')
     for key, low, high in [('lookback_hours',1,720), ('max_lookback_hours',1,720), ('top_per_streamer',1,20),
                          ('publish_interval_minutes',0,1440), ('publish_batch_size',1,20),
-                         ('publish_batch_interval_minutes',1,1440), ('poll_minutes',1,1440)]:
+                         ('publish_batch_interval_minutes',1,1440), ('poll_minutes',1,1440),
+                         ('daily_publish_limit',1,100)]:
         if key in changes and (type(changes[key]) is not int or not low <= changes[key] <= high):
             raise ValueError(f'{key}: Ganze Zahl zwischen {low} und {high} erforderlich.')
     if 'streamers' in changes:

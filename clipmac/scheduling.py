@@ -4,6 +4,7 @@ import time
 from datetime import datetime, timezone
 
 from .content_policy import rejection_reason
+from .daily_limit import status as daily_status
 
 PENDING = {"queued", "downloading", "editing", "ready", "uploading", "upload_unknown"}
 
@@ -17,8 +18,7 @@ def _latest(db, cfg=None):
     return batch, jobs
 
 
-def _due(db, cfg, now=None):
-    now = time.time() if now is None else now
+def _batch_due(db, cfg, now):
     batch, jobs = _latest(db, cfg)
     gap = cfg["publish_batch_interval_minutes"] * 60
     if not batch:
@@ -39,9 +39,15 @@ def _due(db, cfg, now=None):
     return end + gap
 
 
-def next_batch_time(store, cfg):
+def _due(db, cfg, now=None):
+    now = time.time() if now is None else now
+    daily = daily_status(db, cfg, now)
+    return max(_batch_due(db, cfg, now), daily["reset_at"] if daily["blocked"] else 0)
+
+
+def next_batch_time(store, cfg, now=None):
     with store.db() as db:
-        return _due(db, cfg)
+        return _due(db, cfg, now)
 
 
 def _refill_current(db, now, cfg):
@@ -78,6 +84,9 @@ def batch_job(store, now, cfg):
     """Seal a pack before uploading. Its order and wait survive process restarts."""
     with store.db() as db:
         db.execute("BEGIN IMMEDIATE")
+        daily = daily_status(db, cfg, now)
+        if daily["blocked"]:
+            return None
         _refill_current(db, now, cfg)
         if now < _due(db, cfg, now):
             return None
@@ -109,7 +118,7 @@ def batch_job(store, now, cfg):
             saved = db.execute("SELECT value FROM meta WHERE key=?", (cursor_key,)).fetchone()
             cursor = int(saved[0]) % len(channels) if saved else 0
             chosen = []
-            while len(chosen) < cfg["publish_batch_size"] and any(groups.values()):
+            while len(chosen) < min(cfg["publish_batch_size"], daily["remaining"]) and any(groups.values()):
                 login = channels[cursor]
                 cursor = (cursor + 1) % len(channels)
                 if groups[login]:

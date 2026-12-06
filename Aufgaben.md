@@ -1,12 +1,12 @@
 # ClipMac – Arbeitsaufträge für die Weiterentwicklung
 
-Stand: 02.12.2026 (CM-016 ergänzt; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
+Stand: 06.12.2026 (CM-017 ergänzt; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
 
 ## Verbindliche Entscheidungen
 
 - Nur lokale KI-Inferenz; keine kostenpflichtigen KI-APIs. Gegenwärtig keine eigene Trainingspipeline.
 - Mac-Pfad: neue Rankings zunächst nur zum Vergleich. Ausnahme CM-012: eigenständiger Windows-Live-Pfad mit automatischer Veröffentlichung geeigneter Highlights, ausdrücklich beauftragt am 20.11.2026.
-- Aktueller Mac-Auftrag (02.12.2026): Papaplatte, zunächst sieben Stunden und bei leerer Warteschlange schrittweise bis höchstens 30 Tage erweitern. Höchstens zehn neue geeignete Clips je Suche nach Twitch-Aufrufen, bis zu drei Shorts pro Stunde, keine Telegram-Freigabe. Das frühere GTA-6-Profil ist historisch; aktuelle Betreiber-Einstellungen vor Änderungen prüfen. Windows-CM-012 besitzt eigene Recorder, Daten und Uploadqueue; keine geräteübergreifende Koordination.
+- Aktueller Mac-Auftrag (06.12.2026): nur Papaplatte, höchstens **zehn Veröffentlichungen pro Kalendertag in Europe/Berlin**, innerhalb dieses Budgets weiterhin höchstens drei pro Stunde. Suche zunächst sieben Stunden und bei leerer Warteschlange schrittweise bis höchstens 30 Tage erweitern; höchstens zehn neue geeignete Clips je Suche nach Twitch-Aufrufen. Suchmenge und Tagesbudget getrennt behandeln. Keine Telegram-Freigabe; Kids bleibt deaktiviert. Das frühere GTA-6-Profil ist historisch. Windows-CM-012 besitzt eigene Recorder, Daten und Uploadqueue; keine geräteübergreifende Koordination.
 - Subjektives Feedback, technische Defekte, Modellvorschläge und Plattform-Performance getrennt speichern und anzeigen.
 - Keine Behauptung „Shadowban“, „viral“ oder „besserer Schnitt“ allein aus niedrigen/hohen Views.
 - Keine echten Uploads, Kontoverbindungen oder Löschungen zur Entwicklung. Synthetischer Modus und Mock-APIs; reale Abnahme durch den Betreiber separat.
@@ -36,8 +36,9 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 | CM-014 | P1 | Studio-Dashboard, mehrere YouTube-Verbindungen und Veröffentlichungsplan | L | CM-000 | Zur Prüfung |
 | CM-015 | P1 | Aktivierte Kanalprofile, Zielgruppenflag und fertige Lemo-MP4-Imports | L | CM-014 | Zur Prüfung |
 | CM-016 | P0 | Leere Clipauswahl beheben und Suchzeitraum automatisch erweitern | M | CM-015 | Zur Prüfung |
+| CM-017 | P0 | Höchstens zehn Veröffentlichungen pro Berliner Kalendertag | M | CM-015, CM-016 | Zur Prüfung |
 
-**Aktueller Auftrag vom 30.11.2026: CM-014/CM-015. Übergabe: [CODEX.md](CODEX.md), Details: [docs/STUDIO.md](docs/STUDIO.md). Lokales Deployment bestätigt; weitere echte Konten und Lemo-Export noch nicht live abgenommen.**
+**Aktueller Auftrag vom 06.12.2026: CM-017. Übergabe: [CODEX.md](CODEX.md), Details: [docs/STUDIO.md](docs/STUDIO.md). Tageslimit und Dashboardanzeige implementiert, synthetisch geprüft und am 07.12.2026 lokal bereitgestellt. Review und Merge stehen aus; die Google-Anmeldung bleibt separat blockiert.**
 
 **Historische Priorität des Betreibers vom 20.11.2026: CM-012 (siehe unten), nach Korrektur des offenen PR #1. CM-001 bleibt im Backlog.**
 
@@ -274,3 +275,19 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 **Umsetzung:** Profilbezogene Option `auto_expand_lookback` und `max_lookback_hours`; stufenweise Suche; bekannte Clips, Löschquittungen und VOD-Überlappungen vor Ranking ausschließen. Bei vorhandener Warteschlange kein weiteres Auffüllen. Suchhorizont am ausgewählten Clip dokumentieren und beim Verarbeiten und Veröffentlichen gegen aktuelle Regeln prüfen. Keine Wiederbelebung alter Fehlversuche oder Sperren.
 
 **Abnahme:** Synthetische Tests für dedupliziertes Ranking, kürzestes passendes Zeitfenster, Cap, geänderte Frist vor Upload, kanalbezogenen Rückstau und deaktivierten Modus. Reale Uploadbestätigung und verbleibende Schnittfehler getrennt dokumentieren.
+
+## CM-017 – Dauerhaftes Tageslimit für Veröffentlichungen
+
+**Status:** Zur Prüfung. Branch `task/CM-017-daily-publish-limit`. Auftrag vom 06.12.2026; am 07.12.2026 nach 231 Tests (acht übersprungen, keine Fehler) produktiv bereitgestellt. Dashboard und API bestätigen das gespeicherte Limit zehn; Anmeldung weiterhin gesondert blockiert, keine echten Testuploads.
+
+**Problem:** Zehn neue Clips je Suchlauf begrenzen nicht die täglichen Veröffentlichungen. Wiederholte Suche, mehrere Stundenpakete oder ein Neustart dürfen die ausdrücklich gewünschte Tagesobergrenze nicht umgehen.
+
+**Auftrag:** Nur Papaplatte, maximal zehn Veröffentlichungen je Kalendertag in `Europe/Berlin`; innerhalb des Budgets höchstens drei je Stunde. Pro Kanalprofil `daily_publish_limit` mit Standard zehn ergänzen. Suchlimit und Tageslimit getrennt anzeigen. Kids bleibt deaktiviert. Das Budget zählt bestätigte Veröffentlichungen des aktuellen Tages und reserviert vorsichtig möglicherweise bereits übermittelte Uploads. Mitternacht beginnt ein neues Tagesbudget, ohne verpasste Tagesmengen nachzuholen.
+
+**Umsetzung und Grenzen:** Tageszählung persistent unabhängig vom Löschen sichtbarer Jobs halten. Reservierung und Prüfung unmittelbar vor Upload atomar durchführen; Zielkanal, Neustart, Profilwechsel und Wiederholungen berücksichtigen. Unklare Uploads erst nach eindeutiger Klärung freigeben. Dashboard und Veröffentlichungsplan sollen Verbrauch, Restbudget und Wartegrund zeigen; keine falsche heutige Zusage nach ausgeschöpftem Budget. Anmeldung, Plattformquoten, Schnittqualität und Schlafmodus bleiben getrennte mögliche Sperren. Kein neuer plattformübergreifender oder Windows-Abgleich in diesem Auftrag.
+
+Die Grenze gilt ausschließlich für YouTube-Uploads dieser ClipMac-Installation je Zielprofil. Manuelle/externe Uploads und der getrennte Windows-Worker werden nicht über die YouTube-API mitgezählt; keine kanalweit vollständige Zählung oder Plattformgrenze behaupten.
+
+**Abnahme:** Synthetische Tests für zehn bestätigte Uploads und blockierten elften Versuch, konkurrierende Claims auf den letzten Platz, unklaren Uploadausgang, eindeutig gescheiterten Versuch, Neustart, Job-Löschung und erneute Profilwahl. Berliner Mitternacht einschließlich Sommer-/Winterzeit, getrennte Zielkanäle, geändertes Limit und Zusammenspiel mit Stundenpaketen prüfen. UI zeigt den gleichen Verbrauch wie die Uploadprüfung. Echte Wiederanmeldung und Produktionsstatus separat belegen; keine Testuploads zum künstlichen Füllen der Quote.
+
+**Betriebsstand zu Auftragsbeginn:** Am 06.12.2026 null heutige Veröffentlichungen; Automatik vor Wartung aktiv, Google-Zugang abgelaufen oder widerrufen. Kontoverbindung und Tagesbegrenzung unabhängig beheben und verifizieren.

@@ -20,6 +20,7 @@ DEFAULTS = {
     "publish_interval_minutes": 0,
     "publish_batch_size": 1,
     "publish_batch_interval_minutes": 60,
+    "daily_publish_limit": 10,
     "language": "de",
     "whisper_model": "small",
     "ollama_model": "qwen2.5:3b",
@@ -59,7 +60,7 @@ def settings():
 
 def save_settings(changes):
     result = settings()
-    permitted = {"streamers", "top_per_streamer", "publish_interval_minutes", "facecam", "facecam_share", "publish_enabled", "selection_scope", "publish_batch_size", "publish_batch_interval_minutes"}
+    permitted = {"streamers", "top_per_streamer", "publish_interval_minutes", "facecam", "facecam_share", "publish_enabled", "selection_scope", "publish_batch_size", "publish_batch_interval_minutes", "daily_publish_limit"}
     for key in permitted & changes.keys():
         result[key] = changes[key]
     if not isinstance(result["streamers"], list) or not 1 <= len(result["streamers"]) <= 30:
@@ -84,6 +85,8 @@ def save_settings(changes):
             raise ValueError(f"{key}: ungültiger Wert")
     if result["facecam_share"] not in (1 / 3, 0.5):
         raise ValueError("Facecam-Anteil muss ein Drittel oder die Hälfte sein.")
+    from .daily_limit import configured_limit
+    configured_limit(result)
     atomic_json(RUNTIME / "settings.json", result)
     return result
 
@@ -162,6 +165,13 @@ class Store:
                 CREATE TABLE IF NOT EXISTS youtube_metadata_observations (
                     sample_id INTEGER PRIMARY KEY, metadata TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS publication_ledger (
+                    clip_id TEXT PRIMARY KEY, target_channel_id TEXT NOT NULL DEFAULT '',
+                    state TEXT NOT NULL, observed_at REAL NOT NULL, published_at REAL,
+                    youtube_id TEXT NOT NULL DEFAULT ''
+                );
+                CREATE INDEX IF NOT EXISTS publication_ledger_day
+                    ON publication_ledger(target_channel_id,state,published_at);
             """)
 
 
@@ -171,6 +181,9 @@ class Store:
             if "not_before" not in {r[1] for r in db.execute("PRAGMA table_info(jobs)")} :
                 db.execute("ALTER TABLE jobs ADD COLUMN not_before REAL NOT NULL DEFAULT 0")
         self.bind_unassigned(settings().get("channel_id", ""))
+        from .daily_limit import migrate
+        with self.db() as db:
+            migrate(db)
 
     def bind_unassigned(self, channel_id):
         """One-time legacy association; switching never retargets bound jobs."""
@@ -226,6 +239,9 @@ class Store:
                 return
             if row["youtube_id"] != youtube_id or row["status"] in {"uploading", "editing", "downloading"}:
                 raise ValueError("Löschidentität oder Jobstatus stimmt nicht überein.")
+            from .daily_limit import record_deleted, record_job
+            record_job(db, row)
+            record_deleted(db, clip_id, youtube_id, time.time())
             db.execute("INSERT OR REPLACE INTO deleted_clips VALUES (?,?,?,?)", (clip_id, row["clip"], youtube_id, time.time()))
             db.execute("DELETE FROM youtube_metadata_observations WHERE sample_id IN (SELECT id FROM performance_samples WHERE clip_id=?)", (clip_id,))
             for table in ("reports", "ratings", "performance_samples", "performance_checkpoints", "performance_sync", "learning_contexts"):
@@ -241,15 +257,36 @@ class Store:
         with self.db() as db:
             db.execute("UPDATE jobs SET " + ",".join(k + "=?" for k in fields) + " WHERE id=?",
                        (*fields.values(), clip_id))
+            from .daily_limit import record_job
+            record_job(db, db.execute("SELECT * FROM jobs WHERE id=?", (clip_id,)).fetchone())
 
-    def transition(self, clip_id, expected, target):
+    def transition(self, clip_id, expected, target, cfg=None):
         with self.db() as db:
             if target == "uploading":
-                # Check the hold in the same SQL statement as the upload reservation.
-                return db.execute("""UPDATE jobs SET status=?, updated=? WHERE id=? AND status=?
+                from .daily_limit import status, record_job
+                db.execute("BEGIN IMMEDIATE")
+                row = db.execute("SELECT * FROM jobs WHERE id=?", (clip_id,)).fetchone()
+                if row is None:
+                    return False
+                cfg = cfg or {**settings(), "channel_id": row["target_channel_id"] or settings().get("channel_id", "")}
+                owner, now = cfg.get("channel_id", ""), time.time()
+                if row["target_channel_id"] not in ("", owner) or status(db, cfg, now)["blocked"]:
+                    return False
+                if db.execute("""SELECT 1 FROM publication_ledger WHERE clip_id=?
+                        OR (target_channel_id IN ('',?) AND state='reserved') LIMIT 1""", (clip_id, owner)).fetchone():
+                    return False
+                if db.execute("SELECT 1 FROM jobs WHERE target_channel_id IN ('',?) AND status IN ('uploading','upload_unknown') LIMIT 1", (owner,)).fetchone():
+                    return False
+                # Budget, owner, report holds and time are checked under the same
+                # write lock as the durable reservation. Parallel claims cannot
+                # consume the last daily slot twice.
+                changed = db.execute("""UPDATE jobs SET status=?, updated=?,target_channel_id=? WHERE id=? AND status=?
                     AND not_before<=?
                     AND NOT EXISTS (SELECT 1 FROM reports WHERE clip_id=jobs.id AND status='open')""",
-                    (target, time.time(), clip_id, expected, time.time())).rowcount == 1
+                    (target, now, owner, clip_id, expected, now)).rowcount == 1
+                if changed:
+                    record_job(db, db.execute("SELECT * FROM jobs WHERE id=?", (clip_id,)).fetchone())
+                return changed
             return db.execute("UPDATE jobs SET status=?, updated=? WHERE id=? AND status=?",
                               (target, time.time(), clip_id, expected)).rowcount == 1
 
@@ -267,11 +304,29 @@ class Store:
             return db.execute("SELECT COALESCE(MAX(published),0) FROM jobs").fetchone()[0]
 
     def next_publish(self, now, interval, cfg=None):
+        cfg = cfg or settings()
         due = self.last_publish(cfg.get("channel_id", "") if cfg else None) + interval * 60
         if cfg and cfg.get("publish_batch_size", 1) > 1:
             from .scheduling import next_batch_time
-            due = max(due, next_batch_time(self, cfg))
+            due = max(due, next_batch_time(self, cfg, now))
+        daily = self.daily_publish_status(cfg, now)
+        if daily["blocked"]:
+            due = max(due, daily["reset_at"])
         return max(now, due, self.upload_blocked_until(cfg.get("channel_id") if cfg else None))
+
+    def daily_publish_status(self, cfg, now=None):
+        from .daily_limit import status
+        with self.db() as db:
+            return status(db, cfg, now)
+
+    def reject_upload(self, clip_id, error):
+        """Release a reservation only after an explicit remote rejection."""
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            changed = db.execute("UPDATE jobs SET status='ready',error=?,updated=? WHERE id=? AND status='uploading'",
+                                 (error, time.time(), clip_id)).rowcount
+            if changed:
+                db.execute("DELETE FROM publication_ledger WHERE clip_id=? AND state='reserved'", (clip_id,))
 
     def upload_blocked_until(self, channel_id=None):
         keys = ['upload_blocked_until']
