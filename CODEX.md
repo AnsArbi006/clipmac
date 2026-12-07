@@ -14,7 +14,7 @@ Stand: 07.12.2026. Diese Datei beschreibt Arbeitsorte, Entscheidungen und offene
 | Bereich | Ort / Bedeutung |
 | --- | --- |
 | Quellcode | [AnsArbi006/clipmac](https://github.com/AnsArbi006/clipmac) |
-| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-017-daily-publish-limit` |
+| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-018-kinetic-style` |
 | Lokale Produktion | `~/Library/Application Support/ClipMac` |
 | Historischer Projektordner | `~/Documents/Codex/2026-11-17/frage-gibt-also-ich-hab-geh`; Wiederherstellungsquelle, kein zweiter Runtime-Start |
 | Lokales Dashboard | `http://127.0.0.1:8768` |
@@ -27,17 +27,30 @@ GitHub verwaltet den Quellcode. Google verbindet den YouTube-Zielkanal. Ein GitH
 - Papaplatte allein. Ab 02.12.2026: zunächst sieben Stunden; bei leerer Warteschlange schrittweise bis maximal 30 Tage zurückgehen. Beste noch unbekannte geeignete Clips nach Aufrufen, höchstens zehn neue Aufträge je Suche.
 - Neu beauftragt am 06.12.2026: **höchstens zehn Shorts pro Kalendertag in Europe/Berlin**. Innerhalb dieses Budgets bleiben höchstens drei pro Stunde bestehen. Zehn Suchergebnisse sind kein Tageslimit; mehrere Suchläufe dürfen nicht jeweils zehn neue Veröffentlichungen freigeben. Geeignete Clips werden nacheinander veröffentlicht; zehn ist eine Obergrenze, keine garantierte Menge.
 - Facecam oben etwa ein Drittel, Inhalt unten zwei Drittel; unsichere Schnitte nicht ungeprüft veröffentlichen.
+- Am 07.12.2026 gewählte Vorschau C für **neue** Render: bewegte Einzelwort-Untertitel, weiß/grüne Betonung und sparsame Kameraimpulse. CM-018 ist lokal bereitgestellt; vorhandene fertige und veröffentlichte Videos behalten ihre Fassung.
 - Keine Telegram-Freigabe erforderlich. Bereits veröffentlichte Clips nicht duplizieren.
 
 Diese Angaben sind ein Entscheidungsschnappschuss, keine Bestätigung des aktuellen Laufzustands. Bei Widerspruch gilt die neuere ausdrückliche Nutzeranweisung.
 
-## Aktueller Auftrag CM-017
+## Aktueller Auftrag CM-018
+
+Status: **Zur Prüfung**, lokal bereitgestellt, Branch `task/CM-018-kinetic-style`, auf CM-017 / [PR #9](https://github.com/AnsArbi006/clipmac/pull/9) aufgebaut. Kein Merge. Der Nutzer hat die lokale Vorschau C akzeptiert; die integrierte Pipeline und das Deployment wurden anschließend separat geprüft. Vorschau- und Videodateien bleiben lokal.
+
+Ziel: Untertitelversion 3 mit Impact, einzelnen Wörtern, Bewegung und heuristischer weiß/grüner Betonung; Layoutversion 5 mit optionalen Kameraimpulsen bis 6,5 Prozent. Maximal 20 Impulse, mindestens 2,4 Sekunden Abstand; Hauptinhalt und Portraitmodus bekommen keinen Zoom. Ablauf bleibt Stilleschnitt → Transkript mit Wortzeiten → Untertitel → Rendering auf derselben geschnittenen Zeitachse. `silence_min_seconds` wird von 0,8 auf 0,6 Sekunden gesenkt, der Randabstand von 0,15 Sekunden bleibt. Keine zusätzlichen Schnitte nur aufgrund von ASR-Wortlücken. Details und Nachweisfelder: [KINETIC-STYLE.md](docs/KINETIC-STYLE.md).
+
+Vor Deployment die Automatik pausieren und laufende Verarbeitung abschließen lassen. Nur neue Render verwenden den Stil; vorhandene `ready`-/`published`-Jobs, Videodateien, Quittungen und Tagesverbrauch bleiben erhalten. Bei der lesenden Vorprüfung war ein Job bereits `ready`; diesen nicht zum Stilwechsel zurücksetzen. Der gespeicherte produktive Wert für `silence_min_seconds` muss beim autorisierten Deployment gezielt ebenfalls auf 0,6 gesetzt werden, sonst überschreibt der bisherige Wert 0,8 den neuen Code-Default. Tageslimit zehn, Paketgröße drei und Stundenabstand bleiben unverändert.
+
+Die spätere Betriebsprüfung am 07.12.2026 meldete das heutige Tagesbudget mit zehn von zehn ausgeschöpft. Ein Deployment eröffnet keine neuen Plätze; eine weitere Veröffentlichung kann frühestens am nächsten Berliner Kalendertag und nur unter den übrigen Freigaberegeln erfolgen. Auch dafür keinen fertigen Clip zurücksetzen oder das Budget verändern.
+
+**Verifiziert am 07.12.2026, 18:10 Uhr:** 251 Tests, acht bestehende TikTok-Umgebungsskips, keine Fehler; Veröffentlichungsscan über 103 Dateien sauber. Synthetische FFmpeg-Prüfungen mit 25/30/60 fps, Kamera-/Hauptbildtrennung und Stilleschnitt bestanden. Nach Pause und vollständigem Worker-Abschluss Code plus SQLite gesichert unter `runtime/code-backups/kinetic-c-20261207-181006`, neue Dateien übernommen, Stillewert auf 0,6 gesetzt, Server neu gestartet und vorherige aktive Automatik wiederhergestellt. Genau ein Listener, SQLite `quick_check=ok`, Job-/Ledger-Fingerprints und fertige Datei unverändert, Tagesstand weiter zehn von zehn, keine Worker-/Kanalfehler. Ein lokaler vollständiger Render ohne Upload bestätigt Impact/kinetic-word v3, 1080×1920, Kamera640 und Layoutv5 mit sechs Impulsen. Grenzen zu bereits eingebrannten Quelluntertiteln und A/V-Endlängen stehen in KINETIC-STYLE.md. Review/Merge und eine regulär neu veröffentlichte Stil-C-Fassung stehen noch aus; keine Reichweitenverbesserung behaupten.
+
+## Abgeschlossene Umsetzung CM-017, Review noch offen
 
 Status: **Zur Prüfung**, lokal implementiert und bereitgestellt. Profilbezogenes `daily_publish_limit` mit Standard zehn und dauerhafter Budgetzählung in `publication_ledger`. Ein Upload reserviert unmittelbar vor dem Start atomar einen freien Platz. Bestätigte Uploads dieses Berliner Kalendertags zählen mit; unklare Übermittlungen werden nicht vorschnell als gescheitert freigegeben. Job-Löschungen, Neustarts und Profilwechsel setzen bereits verwendete Plätze nicht zurück. Mitternacht eröffnet den nächsten Tag; ausgefallene Tage werden nicht zusätzlich nachgeholt. Stundenlimit, Facecam-Prüfung, Zielbindung und Sperre unklarer Uploads bleiben erhalten.
 
 Geltungsbereich: YouTube-Uploads dieser lokalen ClipMac-Installation je Zielprofil. Manuelle oder andere externe YouTube-Uploads sowie der separate Windows-Worker werden nicht per API abgeglichen oder mitgezählt. Die angezeigte Zahl ist daher kein vollständiger Uploadzähler des YouTube-Kanals und keine von YouTube vorgegebene Plattformgrenze.
 
-Die Betriebsprüfung zu Beginn des Auftrags am 06.12.2026 ergab null heutige Veröffentlichungen. Die Automatik war für die Umstellung pausiert und wurde nach Deployment wieder aktiviert; der YouTube-Zugang bleibt abgelaufen oder widerrufen. Dieser Kontofehler ist von der Tagesbegrenzung getrennt; das Limit repariert keine Anmeldung. Keine OAuth-Aktion oder neue Veröffentlichung als Teil dieses Auftrags behaupten. Kids bleibt deaktiviert. Aktuellen Status nach Änderungen erneut prüfen.
+Die Betriebsprüfung zu Beginn des Auftrags am 06.12.2026 ergab null heutige Veröffentlichungen. Die Automatik war für die Umstellung pausiert und wurde nach Deployment wieder aktiviert; der YouTube-Zugang war bei dieser Abnahme abgelaufen oder widerrufen. Dieser Kontofehler ist von der Tagesbegrenzung getrennt; das Limit repariert keine Anmeldung. Die spätere Wiederanmeldung ist unten getrennt dokumentiert. Kids bleibt deaktiviert. Aktuellen Status nach Änderungen erneut prüfen.
 
 Verifiziert: 231 Tests ausgeführt, acht bestehende TikTok-Umgebungstests übersprungen, keine Fehler; darunter 14 neue Tageslimit-Tests, Profilmigration und Planungsgrenzen. JS-Syntax und synthetische Desktop-/Mobilbedienung bestanden. Produktion am 07.12.2026 um 00:03 Uhr nach Sicherung `runtime/code-backups/daily-limit-20261207-000302` aktualisiert; SQLite `quick_check=ok`, ein Listener und übereinstimmende produktive Code-Dateien. Die Migration erhielt 186 bestätigte Uploaddatensätze und 78 historische Löschquittungen. Live-Status am 07.12.: Limit zehn, null verbraucht/reserviert, zehn verfügbar; Originalprofil aktiviert, Kids deaktiviert. Der separate Auth-Test bestätigt weiterhin den Anmeldefehler. Weitere Belege in [STUDIO.md](docs/STUDIO.md).
 
