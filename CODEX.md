@@ -43,6 +43,10 @@ Verifiziert: 231 Tests ausgeführt, acht bestehende TikTok-Umgebungstests übers
 
 Bei Rücknahme von CM-017 die Automatik pausiert lassen, bis eine gleichwertige Tagesgrenze aktiv ist: Ältere Versionen kennen das Limit nicht. Aktuelle Datenbank und Verbrauchsquittungen behalten.
 
+### Späterer Betriebsstand am 07.12.2026, 02:16 Uhr
+
+Auf Betreiberauftrag wurde die bestehende Google-Verbindung für den ursprünglichen Clip-Kanal mit denselben YouTube-Rechten erneuert. Kanalidentität anschließend per API bestätigt und die durch den Anmeldevorgang pausierte Automatik ausdrücklich wieder gestartet. Ein neuer Papaplatte-Upload wurde über die YouTube-API als öffentlich, verarbeitet und erfolgreich bestätigt. Der Tagesstand war danach eins von zehn, ohne laufende Reservierung oder Uploadfehler; Kids blieb deaktiviert. Die Anmeldesperre aus der Deployment-Abnahme weiter oben ist damit für diesen Zeitpunkt behoben. Keine Aussage über dauerhafte Token-Gültigkeit; aktuellen Zugang und Tagesstand weiterhin live prüfen. Keine Code- oder Limitänderung bei dieser Wiederaufnahme.
+
 ## Warum die bisherigen Betriebsregeln wichtig sind
 
 - iCloud hatte Code und Modelle ausgelagert; dadurch entstanden Dateizugriffs-Timeouts und Datenbankfehler. Produktion bleibt außerhalb synchronisierter Dokumente-Ordner.
