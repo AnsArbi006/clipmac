@@ -12,6 +12,7 @@ Das Studio verwaltet mehrere verbundene YouTube-Kanäle mit eigenen Regeln, Ziel
 
 - Bedienung und Grenzen: [Studio](docs/STUDIO.md)
 - Fertige Generator-Videos übernehmen: [Lemo-Übergabe](docs/LEMO-HANDOFF.md)
+- Gewählter Videostil C und offene Abnahme: [Kinetic Style](docs/KINETIC-STYLE.md)
 - Einstieg für weitere Codex-Chats: [CODEX.md](CODEX.md)
 - Betriebs- und Sicherheitsregeln: [AGENTS.md](AGENTS.md)
 
@@ -21,13 +22,19 @@ Die Konten werden nur lokal gespeichert und sind nicht Bestandteil dieses Reposi
 
 Der Auftrag vom 06.12.2026 begrenzt den Papaplatte-Betrieb auf **höchstens zehn Veröffentlichungen je Kalendertag in Europe/Berlin**; innerhalb dieses Budgets bleiben höchstens drei pro Stunde erlaubt. CM-017 ergänzt dafür `daily_publish_limit` pro Kanalprofil mit Standard zehn. Die Zahl neuer Clips je Suche bleibt eine eigene Einstellung und darf das Tagesbudget nicht ersetzen.
 
-Persistente Uploadreservierungen und Verbrauchszählung bleiben bei Job-Löschung oder Neustart erhalten; das Dashboard zeigt Verbrauch und Wartegrund. Ein unklarer Upload gibt keinen vermeintlich freien Platz zurück. Mitternacht beginnt den nächsten Kalendertag; ausgefallene Tage werden nicht nachgeholt. Am 07.12.2026 nach synthetischen Grenztests lokal bereitgestellt; Nachweise und die weiterhin separate Anmeldesperre stehen in [Studio](docs/STUDIO.md).
+Persistente Uploadreservierungen und Verbrauchszählung bleiben bei Job-Löschung oder Neustart erhalten; das Dashboard zeigt Verbrauch und Wartegrund. Ein unklarer Upload gibt keinen vermeintlich freien Platz zurück. Mitternacht beginnt den nächsten Kalendertag; ausgefallene Tage werden nicht nachgeholt. Am 07.12.2026 nach synthetischen Grenztests lokal bereitgestellt; Nachweise stehen in [Studio](docs/STUDIO.md). Die damalige Anmeldesperre wurde später am selben Tag behoben; datierter Wiederanmelde- und Uploadnachweis in [CODEX.md](CODEX.md), keine Garantie dauerhafter Kontoverbindung.
 
 Die Grenze gilt für YouTube-Uploads dieser lokalen Installation je Zielprofil. Manuelle/externe Uploads und der separate Windows-Worker werden nicht per API mitgezählt. Sie ist keine globale YouTube-Grenze und kein vollständiger Kanalzähler.
 
+### Gewählter Videostil C (CM-018)
+
+Der Nutzer hat eine lokale Vorschau mit bewegten Einzelwort-Untertiteln in Impact, weiß/grünen Betonungen und sparsamen Kamera-Zoomimpulsen gewählt. CM-018 übernimmt diese Gestaltung für neue Render: Untertitelversion 3, Layoutversion 5 und Stillepausen ab 0,6 Sekunden. Die Kameraimpulse bleiben auf höchstens 6,5 Prozent begrenzt; der Hauptinhalt wird dadurch nicht gezoomt. Betonungen folgen festen Regeln, keiner trainierten Qualitäts- oder Viralitätsbewertung.
+
+Bestehende fertige und veröffentlichte Videos behalten ihre Fassung. Tageslimit zehn und Stundenpakete drei bleiben erhalten. Am 07.12.2026 lokal bereitgestellt: 251 Tests, acht bestehende Umgebungsskips, keine Fehler; ein lokaler Render mit der vollständigen Pipeline bestätigt den neuen Stil. Review und Merge stehen aus, keine Testveröffentlichung. Details: [KINETIC-STYLE.md](docs/KINETIC-STYLE.md).
+
 ## Schnellstart für Entwicklung (ohne Konten)
 
-Voraussetzungen: Git, macOS und Python **3.10–3.12** (CI: 3.11). Ein unversioniertes `python3` kann eine andere Version sein. Untertiteltests verwenden die mit macOS gelieferte Schrift Arial Bold. Für JavaScript-Prüfungen zusätzlich Node.js 22.
+Voraussetzungen: Git, macOS und Python **3.10–3.12** (CI: 3.11). Ein unversioniertes `python3` kann eine andere Version sein. Die Untertitel verwenden lokal installierte macOS-Systemschriften: Impact für den neuen Stil C, Arial Bold für bisherige Fassungen. Die benötigte Schrift muss vorhanden sein; CM-018 meldet fehlendes Impact ausdrücklich und lädt keine Schrift herunter. Für JavaScript-Prüfungen zusätzlich Node.js 22.
 
 ```sh
 git clone --recurse-submodules https://github.com/AnsArbi006/clipmac.git

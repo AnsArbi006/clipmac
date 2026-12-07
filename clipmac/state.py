@@ -25,7 +25,7 @@ DEFAULTS = {
     "whisper_model": "small",
     "ollama_model": "qwen2.5:3b",
     "silence_db": -38,
-    "silence_min_seconds": 0.8,
+    "silence_min_seconds": 0.6,
     "silence_padding_seconds": 0.15,
     "facecam": True,
     "facecam_share": 1 / 3,

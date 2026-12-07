@@ -1,12 +1,13 @@
 # ClipMac – Arbeitsaufträge für die Weiterentwicklung
 
-Stand: 06.12.2026 (CM-017 ergänzt; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
+Stand: 07.12.2026 (CM-018 ergänzt; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
 
 ## Verbindliche Entscheidungen
 
 - Nur lokale KI-Inferenz; keine kostenpflichtigen KI-APIs. Gegenwärtig keine eigene Trainingspipeline.
 - Mac-Pfad: neue Rankings zunächst nur zum Vergleich. Ausnahme CM-012: eigenständiger Windows-Live-Pfad mit automatischer Veröffentlichung geeigneter Highlights, ausdrücklich beauftragt am 20.11.2026.
 - Aktueller Mac-Auftrag (06.12.2026): nur Papaplatte, höchstens **zehn Veröffentlichungen pro Kalendertag in Europe/Berlin**, innerhalb dieses Budgets weiterhin höchstens drei pro Stunde. Suche zunächst sieben Stunden und bei leerer Warteschlange schrittweise bis höchstens 30 Tage erweitern; höchstens zehn neue geeignete Clips je Suche nach Twitch-Aufrufen. Suchmenge und Tagesbudget getrennt behandeln. Keine Telegram-Freigabe; Kids bleibt deaktiviert. Das frühere GTA-6-Profil ist historisch. Windows-CM-012 besitzt eigene Recorder, Daten und Uploadqueue; keine geräteübergreifende Koordination.
+- Gestaltungsauftrag vom 07.12.2026: gewählte Vorschau C als Stil für neue Render integrieren, siehe CM-018. Bestehende fertige/veröffentlichte Fassungen behalten; Tages- und Stundenlimit unverändert.
 - Subjektives Feedback, technische Defekte, Modellvorschläge und Plattform-Performance getrennt speichern und anzeigen.
 - Keine Behauptung „Shadowban“, „viral“ oder „besserer Schnitt“ allein aus niedrigen/hohen Views.
 - Keine echten Uploads, Kontoverbindungen oder Löschungen zur Entwicklung. Synthetischer Modus und Mock-APIs; reale Abnahme durch den Betreiber separat.
@@ -37,8 +38,9 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 | CM-015 | P1 | Aktivierte Kanalprofile, Zielgruppenflag und fertige Lemo-MP4-Imports | L | CM-014 | Zur Prüfung |
 | CM-016 | P0 | Leere Clipauswahl beheben und Suchzeitraum automatisch erweitern | M | CM-015 | Zur Prüfung |
 | CM-017 | P0 | Höchstens zehn Veröffentlichungen pro Berliner Kalendertag | M | CM-015, CM-016 | Zur Prüfung |
+| CM-018 | P1 | Stil C: bewegte Einzelwort-Untertitel und sparsame Kameraimpulse | M | CM-017 | Zur Prüfung |
 
-**Aktueller Auftrag vom 06.12.2026: CM-017. Übergabe: [CODEX.md](CODEX.md), Details: [docs/STUDIO.md](docs/STUDIO.md). Tageslimit und Dashboardanzeige implementiert, synthetisch geprüft und am 07.12.2026 lokal bereitgestellt. Review und Merge stehen aus; die Google-Anmeldung bleibt separat blockiert.**
+**Aktueller Auftrag vom 07.12.2026: CM-018. Übergabe: [CODEX.md](CODEX.md), Details: [docs/KINETIC-STYLE.md](docs/KINETIC-STYLE.md). Vorschau C vom Nutzer gewählt; 251 Tests mit acht Umgebungsskips bestanden, lokal am 07.12.2026 bereitgestellt und gerendert; Review/Merge offen. CM-017 bleibt bereitgestellt und begrenzt weitere Uploads. Der spätere Anmelde- und Uploadnachweis vom 07.12.2026 steht in CODEX.md; keine dauerhafte Verbindung daraus ableiten.**
 
 **Historische Priorität des Betreibers vom 20.11.2026: CM-012 (siehe unten), nach Korrektur des offenen PR #1. CM-001 bleibt im Backlog.**
 
@@ -278,7 +280,7 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 
 ## CM-017 – Dauerhaftes Tageslimit für Veröffentlichungen
 
-**Status:** Zur Prüfung. Branch `task/CM-017-daily-publish-limit`. Auftrag vom 06.12.2026; am 07.12.2026 nach 231 Tests (acht übersprungen, keine Fehler) produktiv bereitgestellt. Dashboard und API bestätigen das gespeicherte Limit zehn; Anmeldung weiterhin gesondert blockiert, keine echten Testuploads.
+**Status:** Zur Prüfung. Branch `task/CM-017-daily-publish-limit`. Auftrag vom 06.12.2026; am 07.12.2026 nach 231 Tests (acht übersprungen, keine Fehler) produktiv bereitgestellt. Dashboard und API bestätigten das gespeicherte Limit zehn. Bei dieser Abnahme war die Anmeldung blockiert; der spätere Wiederanmelde- und Uploadnachweis steht in CODEX.md. Keine echten Uploads zum künstlichen Füllen der Quote.
 
 **Problem:** Zehn neue Clips je Suchlauf begrenzen nicht die täglichen Veröffentlichungen. Wiederholte Suche, mehrere Stundenpakete oder ein Neustart dürfen die ausdrücklich gewünschte Tagesobergrenze nicht umgehen.
 
@@ -291,3 +293,15 @@ Die Grenze gilt ausschließlich für YouTube-Uploads dieser ClipMac-Installation
 **Abnahme:** Synthetische Tests für zehn bestätigte Uploads und blockierten elften Versuch, konkurrierende Claims auf den letzten Platz, unklaren Uploadausgang, eindeutig gescheiterten Versuch, Neustart, Job-Löschung und erneute Profilwahl. Berliner Mitternacht einschließlich Sommer-/Winterzeit, getrennte Zielkanäle, geändertes Limit und Zusammenspiel mit Stundenpaketen prüfen. UI zeigt den gleichen Verbrauch wie die Uploadprüfung. Echte Wiederanmeldung und Produktionsstatus separat belegen; keine Testuploads zum künstlichen Füllen der Quote.
 
 **Betriebsstand zu Auftragsbeginn:** Am 06.12.2026 null heutige Veröffentlichungen; Automatik vor Wartung aktiv, Google-Zugang abgelaufen oder widerrufen. Kontoverbindung und Tagesbegrenzung unabhängig beheben und verifizieren.
+
+## CM-018 – Gewählten Stil C in neue Render übernehmen
+
+**Status:** Zur Prüfung, lokal bereitgestellt. Branch `task/CM-018-kinetic-style`, basiert auf CM-017 / [PR #9](https://github.com/AnsArbi006/clipmac/pull/9). Kein Merge. Nutzerfreigabe betrifft Vorschau C. Integrierte Tests und lokales Deployment sind geprüft; Belege und Grenzen stehen in KINETIC-STYLE.md, Review/Merge stehen aus.
+
+**Auftrag:** Versionierte Einzelwort-Untertitel in Impact, weiß/grüne heuristische Betonungen, kurze Bewegung/Pop/Rotation. Ausgangsgröße 116 und Anker `(520, 850)` auf 1080×1920; lange Wörter innerhalb des sicheren Bildbereichs halten. Fehlende Schrift klar melden, nichts herunterladen. Layoutversion 5 ergänzt optional maximal 6,5 Prozent Zoom ausschließlich in der Kamera, höchstens 20 Impulse mit mindestens 2,4 Sekunden Abstand. Auslöser aus betonten Wörtern des vorhandenen Transkripts; Szenenwechsel mit korrekten Zeitbezügen, kein Zoom im Hauptinhalt oder Portraitmodus.
+
+**Schnitt:** Nur nachgewiesene Stille enger kürzen: Mindestdauer 0,8 → 0,6 Sekunden, Randabstand 0,15 Sekunden unverändert. Kein Schnitt allein aus einer Lücke zwischen ASR-Wörtern. Die Reihenfolge Schnitt → STT → Untertitel → Render bleibt erhalten; Audio und Bild behalten dieselbe Zeitachse. Keine semantische Montage oder Trainingspipeline behaupten.
+
+**Betrieb:** Neuer Standard nur für neu verarbeitete Quellen. Bestehende fertige/veröffentlichte Fassungen weder ersetzen noch automatisch neu einplanen; Tageslimit zehn und Stundenpakete drei beibehalten. Vor Deployment pausieren, laufende Aufträge abschließen lassen, sichern und nur freigegebene Code-Dateien übertragen. Den gespeicherten Produktionswert `silence_min_seconds` gezielt auf 0,6 anpassen; ein neuer Code-Default allein ändert den alten gespeicherten Wert nicht. Keine Vorschau- oder Videodateien im Repository.
+
+**Abnahme:** Tests für Wortzeiten, sichere ASS-Inhalte, animierte Textgrenzen, fehlende Schrift, Impulslimit/-abstand, Kamera-only-Effekt und Zeitbezüge bei mehreren Szenen. Tatsächlicher FFmpeg-Render mit Dauer-/A/V-Prüfung und visueller Kontrolle der akzeptierten Gestaltung. Bestehende Tageslimit-, Recovery- und Uploadprüfungen müssen weiter bestehen. Zustand/Dateien fertiger und veröffentlichter Jobs vor/nach Deployment vergleichen. Belege und offene Punkte in [KINETIC-STYLE.md](docs/KINETIC-STYLE.md) ergänzen.

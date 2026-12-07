@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -106,7 +107,9 @@ def cut_silence(source, output, cfg):
          "-crf", "18", "-threads", "4", "-pix_fmt", "yuv420p", "-r", "30",
          "-c:a", "aac", "-ar", "48000", "-b:a", "192k", "-movflags", "+faststart", output])
     return {"original_seconds": duration, "kept_seconds": sum(b - a for a, b in spans),
-            "kept_intervals": spans, "audio_join_fade_ms": 8, "silence_cut_version": 2}
+            "kept_intervals": spans, "audio_join_fade_ms": 8, "silence_cut_version": 2,
+            "silence_min_seconds": interior_min, "silence_db": cfg["silence_db"],
+            "silence_padding_seconds": cfg["silence_padding_seconds"]}
 
 
 _whisper = None
@@ -132,7 +135,30 @@ def transcribe(source, cfg):
 from .captions import ass_time, safe_ass, write_subtitles
 
 
-def render_vertical(source, directory, cfg, streamer):
+def caption_punch_ins(caption_info, duration):
+    """Sparse, deterministic emphasis pulses on the already edited word timeline."""
+    if not caption_info or not math.isfinite(duration) or duration <= 0:
+        return []
+    candidates = []
+    for bound in caption_info.get("bounds", []):
+        if bound.get("emphasis") is not True:
+            continue
+        try:
+            start = float(bound["start"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if math.isfinite(start) and 0 <= start <= min(duration - .4, 189.6):
+            candidates.append(start)
+    pulses = []
+    for start in sorted(set(candidates)):
+        if not pulses or start - pulses[-1] >= 2.4:
+            pulses.append(start)
+        if len(pulses) == 20:
+            break
+    return pulses
+
+
+def render_vertical(source, directory, cfg, streamer, *, caption_info=None):
     from config import validate_facecam_crop
     from .layout import portrait_layout, timeline_filter_graph
     meta = probe(source)
@@ -156,7 +182,9 @@ def render_vertical(source, directory, cfg, streamer):
     reason = facecam_reason({"width":1080,"height":1920,"duration":duration,"timeline":timeline}, cfg)
     if reason:
         raise RuntimeError(reason)
-    graph = timeline_filter_graph(timeline)
+    pulses = [t for t in caption_punch_ins(caption_info, duration)
+              if any(s["mode"] == "split" and s["start"] <= t < s["end"] for s in timeline)]
+    graph = timeline_filter_graph(timeline, punch_ins=pulses)
     face = next((s["face"] for s in timeline if s["face"]), None)
     layout = timeline[0]["layout"]
     atomic_json(directory / "layout-timeline.json", timeline)
@@ -175,7 +203,8 @@ def render_vertical(source, directory, cfg, streamer):
     temp.replace(directory / "final.mp4")
     return {"width": 1080, "height": 1920, "duration": float(checked["format"]["duration"]),
             "facecam_detected": face is not None, "facecam_crop": face,
-            "layout_version": 4, "scaler": "lanczos", "video_crf": 18, "layout": layout, "timeline": timeline}
+            "layout_version": 5, "scaler": "lanczos", "video_crf": 18, "layout": layout, "timeline": timeline,
+            "camera_punch_ins": pulses, "camera_zoom_max": 1.065 if pulses else 1.0}
 
 
 def download(clip, directory):
@@ -213,7 +242,7 @@ def process(source, directory, clip, cfg, log):
     metadata = generate_metadata(transcript, clip, cfg)
     atomic_json(directory / "metadata.json", metadata)
     log(f"{clip['broadcaster_name']}: Hochformat rendern")
-    rendering = render_vertical(edited, directory, cfg, clip["broadcaster_name"].lower())
+    rendering = render_vertical(edited, directory, cfg, clip["broadcaster_name"].lower(), caption_info=caption_info)
     result = {"file": str((directory / "final.mp4").resolve()), "metadata": metadata,
               "edit": cut, "render": rendering, "caption_version": caption_info["version"], "caption_style": caption_info["style"], "subtitle_words": sum(len(s["words"]) for s in transcript["segments"])}
     atomic_json(directory / "result.json", result)

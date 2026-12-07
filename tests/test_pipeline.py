@@ -88,7 +88,7 @@ class PipelineTests(unittest.TestCase):
         write_subtitles(path, {"segments": [{"words": [{"start": 1, "end": 1.4, "word": "Hallo"}, {"start": 1.5, "end": 2, "word": "Welt"}]}]})
         text = path.read_text()
         self.assertIn("0:00:01.00,0:00:01.50", text)
-        self.assertIn("0:00:01.50,0:00:02.00", text)
+        self.assertIn("0:00:01.50,0:00:02.12", text)
         self.assertNotIn("\\", safe_ass("{\\pos(0,0)}"))
 
     def test_public_upload_metadata(self):
