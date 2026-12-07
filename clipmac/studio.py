@@ -1,6 +1,7 @@
 """Read-only studio view. All future times are estimates, never reservations."""
 import time
 from .content_policy import rejection_reason, facecam_reason
+from .daily_limit import day_window
 
 
 def build_plan(state, account_state, now=None):
@@ -12,6 +13,12 @@ def build_plan(state, account_state, now=None):
     per_batch = max(1, int(cfg.get('publish_batch_size', 1)))
     gap = max(1, int(cfg.get('publish_batch_interval_minutes', 60) if per_batch > 1 else cfg.get('publish_interval_minutes', 0)) * 60)
     next_at = max(now, state.get('next_publish') or now, state.get('upload_blocked_until') or 0)
+    daily = state.get('daily_publish') or {}
+    daily_limit = daily.get('limit')
+    reserved = daily.get('reserved', 0)
+    ongoing_reserved = max(0, reserved - daily.get('legacy_reserved', 0))
+    if daily.get('blocked') and ongoing_reserved < (daily_limit or 1):
+        next_at = max(next_at, daily.get('reset_at') or day_window(now)[1])
     unknown = any(j['status'] in {'upload_unknown', 'uploading'} for j in state['jobs'])
     reports = {r['clip_id'] for r in state.get('reports', []) if r['status'] == 'open'}
     sealed = {item['id']: index for index, item in enumerate(batch.get('items', []))}
@@ -20,7 +27,11 @@ def build_plan(state, account_state, now=None):
     used = sum(i['status'] in {'published','uploaded_private'} for i in batch.get('items', [])) if next_at <= now + 1 else 0
     capacity = max(0, per_batch - used)
     anchor = cfg.get('publish_batch_anchor', 0)
-    following = (anchor + (int((now-anchor)//gap)+1)*gap) if anchor and anchor <= now else (next_at+gap)
+    following = (anchor + (int((next_at-anchor)//gap)+1)*gap) if anchor and anchor <= next_at else (next_at+gap)
+    slot_anchor = anchor or next_at
+    window_counts = {int((next_at-slot_anchor)//gap): used}
+    day_counts = {day_window(now)[2]: daily.get('published', 0) + reserved}
+    last_estimate = next_at
     rows, ready_index = [], 0
     for job in jobs[:100]:
         target = job.get('target_channel_id') or active
@@ -37,10 +48,16 @@ def build_plan(state, account_state, now=None):
             reason = 'Upload läuft'
         elif cfg.get('connected') is False:
             reason = 'Google-Anmeldung für diesen Kanal fehlt'
+        elif cfg.get('enabled') is False:
+            reason = 'Kanalprofil deaktiviert'
+        elif state.get('channel_errors', {}).get(active + ':upload'):
+            reason = state['channel_errors'][active + ':upload']
         elif not state.get('active') or not cfg.get('publish_enabled'):
             reason = 'Automatik pausiert'
         elif unknown:
             reason = 'Wartet auf Abschluss oder Abgleich eines Uploads'
+        elif ongoing_reserved > 0:
+            reason = 'Uploadreservierungen müssen zuerst abgeschlossen oder abgeglichen werden'
         elif not active:
             reason = 'Zuerst einen YouTube-Kanal verbinden'
         elif rejection_reason(job['clip'],cfg):
@@ -51,15 +68,33 @@ def build_plan(state, account_state, now=None):
             reason = 'Facecam-Prüfung erforderlich'
         else:
             estimate = next_at if ready_index < capacity else following + ((ready_index-capacity) // per_batch)*gap
-            estimate = max(estimate, job.get('not_before') or 0)
+            estimate = max(estimate, job.get('not_before') or 0, last_estimate)
+            daily_delayed = bool(daily.get('blocked'))
+            if daily_limit:
+                # Simulate both the daily budget and pack capacity after midnight.
+                # A deferred clip must not pull the following pack back into today.
+                while True:
+                    _, reset_at, day = day_window(estimate)
+                    if day_counts.get(day, ongoing_reserved) >= daily_limit:
+                        estimate = reset_at
+                        daily_delayed = True
+                        continue
+                    window = int((estimate-slot_anchor)//gap)
+                    if window_counts.get(window, 0) >= per_batch:
+                        estimate = slot_anchor + (window+1)*gap
+                        continue
+                    day_counts[day] = day_counts.get(day, ongoing_reserved) + 1
+                    window_counts[window] = window_counts.get(window, 0) + 1
+                    break
+            last_estimate = estimate
             ready_index += 1
-            reason = 'Voraussichtlich · abhängig von Verbindung, Prüfung und Uploaddauer'
+            reason = ('Tageslimit berücksichtigt · ' if daily_delayed else 'Voraussichtlich · ') + 'abhängig von Verbindung, Prüfung und Uploaddauer'
         rows.append({'id':job['id'],'title':job['result'].get('metadata',{}).get('title') or job['clip'].get('title') or job['id'],
                      'streamer':job['clip'].get('broadcaster_name',''), 'thumbnail_url':job['clip'].get('thumbnail_url',''),
                      'status':job['status'],'target_channel_id':target,'target_channel_title':titles.get(target,cfg.get('channel_title') if target==active else target),
                      'estimated_at':estimate,'not_before':job.get('not_before',0),'reason':reason})
-    return {'items':rows,'next_window_at':next_at,'timezone':'Europe/Berlin','paused':not state.get('active'),
-            'per_batch':per_batch,'interval_minutes':gap//60,'estimated':True}
+    return {'items':rows,'next_window_at':next_at,'timezone':'Europe/Berlin','paused':not state.get('active') or not cfg.get('publish_enabled') or cfg.get('enabled') is False,
+            'per_batch':per_batch,'interval_minutes':gap//60,'daily_publish':daily,'estimated':True}
 
 
 def snapshot(state, store=None):
@@ -72,18 +107,21 @@ def snapshot(state, store=None):
     else:
         from .scheduling import batch_snapshot
         plans = []
+        now = time.time()
         for profile in channel_profiles:
             cfg = {**state['settings'], **profile, 'channel_id':profile['channel_id']}
             cfg['channel_title'] = next((a['title'] for a in account_state['items'] if a['id']==cfg['channel_id']), cfg['channel_id'])
+            profile['daily_publish'] = store.daily_publish_status(cfg, now)
             subset = {**state, 'settings':cfg,
                       'active':state['active'] and profile.get('enabled',False) and profile.get('connected',False),
                       'jobs':[j for j in state['jobs'] if (j.get('target_channel_id') or state['settings'].get('channel_id'))==cfg['channel_id']],
                       'publish_batch':batch_snapshot(store,cfg),
+                      'daily_publish':profile['daily_publish'],
                       'upload_blocked_until':store.upload_blocked_until(cfg['channel_id']),
-                      'next_publish':store.next_publish(time.time(),cfg.get('publish_interval_minutes',0),cfg)}
-            plans.append(build_plan(subset,account_state))
+                      'next_publish':store.next_publish(now,cfg.get('publish_interval_minutes',0),cfg)}
+            plans.append(build_plan(subset,account_state,now))
         plan = {'items':[row for p in plans for row in p['items']],
-                'next_window_at':min((p['next_window_at'] for p in plans),default=time.time()),
+                'next_window_at':min((p['next_window_at'] for p in plans if not p['paused']),default=None),
                 'timezone':'Europe/Berlin','paused':not state['active'],'estimated':True,
                 'per_batch':state['settings'].get('publish_batch_size',1),
                 'interval_minutes':state['settings'].get('publish_batch_interval_minutes',60)}

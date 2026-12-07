@@ -78,11 +78,23 @@ function renderStudioProfiles(s){
  $('profile-save').disabled=!accounts.length||profileSaving;
  $('import-submit').disabled=!accounts.length||importBusy;
  if(!profileDirty&&(!profileLoadedChannel||profileLoadedChannel!==$('profile-channel').value))loadStudioProfile();
- updateImportNote();
+ renderStudioDailyLimit();updateImportNote();
+}
+function renderStudioDailyLimit(){
+ const channel=$('profile-channel').value,profile=studioProfiles(studioLatest).find(p=>p.channel_id===channel);
+ const daily=profile?.daily_publish||(channel===studioLatest?.settings?.channel_id?studioLatest?.daily_publish:null),box=$('profile-daily-status');
+ box.hidden=!channel;
+ if(!channel)return;
+ if(!daily){$('profile-daily-count').textContent='Tagesstand noch nicht verfügbar';$('profile-daily-note').textContent='Das gespeicherte Limit gilt pro Kanal und Berliner Kalendertag.';box.dataset.blocked='false';return}
+ $('profile-daily-count').textContent=`Heute ${daily.published} / ${daily.limit} hochgeladen`;
+ box.dataset.blocked=String(Boolean(daily.blocked));
+ const reserved=Number(daily.reserved)||0,legacy=Number(daily.legacy_reserved)||0;
+ const held=reserved?` ${reserved} ${reserved===1?'Platz vorsorglich belegt':'Plätze vorsorglich belegt'}${legacy?' · davon '+legacy+' ältere Uploads ohne belegten Zeitpunkt':''}.`:'';
+ $('profile-daily-note').textContent=(daily.blocked?`${reserved?'Tagesbudget belegt':'Tageslimit erreicht'} · frühestens ${daily.reset_at?studioDateTime(daily.reset_at):'am nächsten Tag um 00:00'} Uhr (Berlin) weiter. Weitere Sperren und Paketabstände gelten weiterhin.`:`${daily.remaining} heute noch möglich. Neuer Kalendertag ab 00:00 Uhr (Berlin).`)+held+(reserved>legacy?' Laufende oder ungeklärte Uploads müssen zuerst abgeschlossen oder abgeglichen werden.':'');
 }
 function loadStudioProfile(){
  if(!studioLatest)return;const channel=$('profile-channel').value,profile=studioProfiles(studioLatest).find(p=>p.channel_id===channel)||{};profileLoadedChannel=channel;profileDirty=false;
- $('profile-content').value=profile.content_type||'clips';$('profile-enabled').checked=Boolean(profile.enabled);$('profile-streamers').value=(profile.streamers||[]).join(', ');$('profile-lookback').value=profile.lookback_hours??168;$('profile-expand').checked=Boolean(profile.auto_expand_lookback);$('profile-max-days').value=(profile.max_lookback_hours??720)/24;$('profile-top').value=profile.top_per_streamer??10;$('profile-batch').value=profile.publish_batch_size??3;$('profile-gap').value=profile.publish_batch_interval_minutes??60;$('profile-kids').checked=Boolean(profile.made_for_kids);updateProfileKind();
+ $('profile-content').value=profile.content_type||'clips';$('profile-enabled').checked=Boolean(profile.enabled);$('profile-streamers').value=(profile.streamers||[]).join(', ');$('profile-lookback').value=profile.lookback_hours??168;$('profile-expand').checked=Boolean(profile.auto_expand_lookback);$('profile-max-days').value=(profile.max_lookback_hours??720)/24;$('profile-top').value=profile.top_per_streamer??10;$('profile-batch').value=profile.publish_batch_size??3;$('profile-gap').value=profile.publish_batch_interval_minutes??60;$('profile-daily-limit').value=profile.daily_publish_limit??10;$('profile-kids').checked=Boolean(profile.made_for_kids);updateProfileKind();renderStudioDailyLimit();
 }
 function updateProfileKind(){const kind=$('profile-content').value;$('profile-twitch-fields').hidden=kind!=='clips';$('profile-kind-hint').textContent=kind==='clips'?'Dieses Profil sucht Twitch-Clips nach den Regeln unten.':kind==='kids'?'Für fertig importierte Kinder-Videos. Diese Vorlage erzeugt keine Videos. Die YouTube-Kennzeichnung ist vorausgewählt.':'Für fertig importierte Black-Stories-Videos. Diese Vorlage erzeugt keine Geschichten oder Videos.';updateProfileDiscovery()}
 function updateProfileDiscovery(){
@@ -100,7 +112,7 @@ $('channel-profile-form').addEventListener('input',()=>{profileDirty=true});
 $('profile-content').onchange=()=>{profileDirty=true;$('profile-kids').checked=$('profile-content').value==='kids';updateProfileKind()};
 $('channel-profile-form').onsubmit=async e=>{
  e.preventDefault();if(profileSaving||!$('profile-channel').value)return;profileSaving=true;$('profile-save').disabled=true;$('profile-save').textContent='Wird gespeichert …';
- const data={channel_id:$('profile-channel').value,content_type:$('profile-content').value,enabled:$('profile-enabled').checked,streamers:$('profile-streamers').value.split(',').map(v=>v.trim().toLowerCase()).filter(Boolean),lookback_hours:Number($('profile-lookback').value),auto_expand_lookback:$('profile-expand').checked,max_lookback_hours:Math.round(Number($('profile-max-days').value)*24),top_per_streamer:Number($('profile-top').value),publish_batch_size:Number($('profile-batch').value),publish_batch_interval_minutes:Number($('profile-gap').value),made_for_kids:$('profile-kids').checked};
+ const data={channel_id:$('profile-channel').value,content_type:$('profile-content').value,enabled:$('profile-enabled').checked,streamers:$('profile-streamers').value.split(',').map(v=>v.trim().toLowerCase()).filter(Boolean),lookback_hours:Number($('profile-lookback').value),auto_expand_lookback:$('profile-expand').checked,max_lookback_hours:Math.round(Number($('profile-max-days').value)*24),top_per_streamer:Number($('profile-top').value),publish_batch_size:Number($('profile-batch').value),publish_batch_interval_minutes:Number($('profile-gap').value),daily_publish_limit:Number($('profile-daily-limit').value),made_for_kids:$('profile-kids').checked};
  try{await post('profiles/save',data);profileDirty=false;profileLoadedChannel='';await refresh();$('profile-feedback').textContent='Kanalprofil gespeichert. Änderungen gelten für diesen Kanal.'}catch(err){$('profile-feedback').textContent=err.message;show(err.message)}finally{profileSaving=false;$('profile-fields').disabled=false;$('profile-save').disabled=false;$('profile-save').textContent='Kanalprofil speichern'}
 };
 function updateImportNote(){const profile=studioProfiles(studioLatest).find(p=>p.channel_id===$('import-channel').value);$('import-publish-note').textContent=profile?.enabled&&studioLatest?.active?'Dieses Kanalprofil und die Automatik sind aktiv. Nach erfolgreicher Prüfung kann dein importiertes Video automatisch veröffentlicht werden.':'Der Import landet in der Warteschlange. Veröffentlicht wird erst, wenn dieses Kanalprofil und die Automatik aktiviert sind.'}

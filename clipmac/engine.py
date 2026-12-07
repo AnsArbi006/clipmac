@@ -400,7 +400,7 @@ class Engine:
                 job["result"] = result
             if not approved(job["result"], self.store):
                 return
-            if not self.store.transition(job["id"], "ready", "uploading"):
+            if not self.store.transition(job["id"], "ready", "uploading", cfg=cfg):
                 return
         self.publish_stage = f"Veröffentliche: {job['result']['metadata']['title']}"
         try:
@@ -419,13 +419,13 @@ class Engine:
                 self.store.log(f"YouTube meldet Sichtbarkeit {uploaded['privacy']}: https://youtu.be/{video_id} – bitte in Studio prüfen.")
         except publisher.UploadProjectQuotaReached as exc:
             self.store.defer_uploads(time.time() + 24 * 60 * 60)
-            self.store.update(job["id"], "ready", error=str(exc))
+            self.store.reject_upload(job["id"], str(exc))
             self.store.log("Google-API-Uploadkontingent ausgeschöpft. Neuer Versuch frühestens in 24 Stunden; das Clip-Alter wird davor erneut geprüft.")
         except publisher.UploadLimitReached as exc:
             # An explicit rejection is safe to retry after YouTube's waiting period.
             retry_at = time.time() + 24 * 60 * 60
             self.store.defer_uploads(retry_at, cfg["channel_id"])
-            self.store.update(job["id"], "ready", error=str(exc))
+            self.store.reject_upload(job["id"], str(exc))
             self.store.log("YouTube-Tageslimit erreicht. Fertige Clips bleiben gespeichert; Uploads werden in 24 Stunden erneut versucht.")
         except Exception as exc:
             self.store.update(job["id"], "upload_unknown", error=str(exc)[:3000])
@@ -537,6 +537,7 @@ class Engine:
                 "publish_stage": self.publish_stage, "last_scan": self.last_scan,
                 "upload_blocked_until": self.store.upload_blocked_until(),
                 "next_publish": self.store.next_publish(time.time(), cfg["publish_interval_minutes"], cfg),
+                "daily_publish": self.store.daily_publish_status(cfg),
                 "publish_batch": batch_snapshot(self.store, cfg),
                 "twitch_connected": bool(secrets().get("client_id") and secrets().get("client_secret")),
                 "youtube_client": publisher.CLIENT.exists(), "youtube_connected": publisher.TOKEN.exists() and bool(cfg["channel_id"]),

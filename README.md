@@ -17,6 +17,14 @@ Das Studio verwaltet mehrere verbundene YouTube-Kanäle mit eigenen Regeln, Ziel
 
 Die Konten werden nur lokal gespeichert und sind nicht Bestandteil dieses Repositories. Die einmalige Google-OAuth-Grundeinrichtung bleibt erforderlich. Kalenderzeiten sind Prognosen, keine garantierten Veröffentlichungen.
 
+### Tagesbegrenzung (CM-017)
+
+Der Auftrag vom 06.12.2026 begrenzt den Papaplatte-Betrieb auf **höchstens zehn Veröffentlichungen je Kalendertag in Europe/Berlin**; innerhalb dieses Budgets bleiben höchstens drei pro Stunde erlaubt. CM-017 ergänzt dafür `daily_publish_limit` pro Kanalprofil mit Standard zehn. Die Zahl neuer Clips je Suche bleibt eine eigene Einstellung und darf das Tagesbudget nicht ersetzen.
+
+Persistente Uploadreservierungen und Verbrauchszählung bleiben bei Job-Löschung oder Neustart erhalten; das Dashboard zeigt Verbrauch und Wartegrund. Ein unklarer Upload gibt keinen vermeintlich freien Platz zurück. Mitternacht beginnt den nächsten Kalendertag; ausgefallene Tage werden nicht nachgeholt. Am 07.12.2026 nach synthetischen Grenztests lokal bereitgestellt; Nachweise und die weiterhin separate Anmeldesperre stehen in [Studio](docs/STUDIO.md).
+
+Die Grenze gilt für YouTube-Uploads dieser lokalen Installation je Zielprofil. Manuelle/externe Uploads und der separate Windows-Worker werden nicht per API mitgezählt. Sie ist keine globale YouTube-Grenze und kein vollständiger Kanalzähler.
+
 ## Schnellstart für Entwicklung (ohne Konten)
 
 Voraussetzungen: Git, macOS und Python **3.10–3.12** (CI: 3.11). Ein unversioniertes `python3` kann eine andere Version sein. Untertiteltests verwenden die mit macOS gelieferte Schrift Arial Bold. Für JavaScript-Prüfungen zusätzlich Node.js 22.

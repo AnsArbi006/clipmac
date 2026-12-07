@@ -1,6 +1,6 @@
 # ClipMac – Übergabe für den nächsten Codex-Chat
 
-Stand: 02.12.2026. Diese Datei beschreibt Arbeitsorte, Entscheidungen und offene Abnahmen. Aktuelle Konten, Warteschlangen und Veröffentlichungen immer live prüfen; keine Zugangsdaten hier ablegen.
+Stand: 07.12.2026. Diese Datei beschreibt Arbeitsorte, Entscheidungen und offene Abnahmen. Aktuelle Konten, Warteschlangen und Veröffentlichungen immer live prüfen; keine Zugangsdaten hier ablegen.
 
 ## Wo anfangen?
 
@@ -14,7 +14,7 @@ Stand: 02.12.2026. Diese Datei beschreibt Arbeitsorte, Entscheidungen und offene
 | Bereich | Ort / Bedeutung |
 | --- | --- |
 | Quellcode | [AnsArbi006/clipmac](https://github.com/AnsArbi006/clipmac) |
-| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-016-adaptive-discovery` |
+| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-017-daily-publish-limit` |
 | Lokale Produktion | `~/Library/Application Support/ClipMac` |
 | Historischer Projektordner | `~/Documents/Codex/2026-11-17/frage-gibt-also-ich-hab-geh`; Wiederherstellungsquelle, kein zweiter Runtime-Start |
 | Lokales Dashboard | `http://127.0.0.1:8768` |
@@ -25,11 +25,27 @@ GitHub verwaltet den Quellcode. Google verbindet den YouTube-Zielkanal. Ein GitH
 ## Letzter ausdrücklich beauftragter Betriebsmodus
 
 - Papaplatte allein. Ab 02.12.2026: zunächst sieben Stunden; bei leerer Warteschlange schrittweise bis maximal 30 Tage zurückgehen. Beste noch unbekannte geeignete Clips nach Aufrufen, höchstens zehn neue Aufträge je Suche.
-- Bis zu drei Shorts pro Stunde; geeignete Clips nacheinander veröffentlichen. Kein Versprechen, dass immer drei geeignete neue Clips vorliegen.
+- Neu beauftragt am 06.12.2026: **höchstens zehn Shorts pro Kalendertag in Europe/Berlin**. Innerhalb dieses Budgets bleiben höchstens drei pro Stunde bestehen. Zehn Suchergebnisse sind kein Tageslimit; mehrere Suchläufe dürfen nicht jeweils zehn neue Veröffentlichungen freigeben. Geeignete Clips werden nacheinander veröffentlicht; zehn ist eine Obergrenze, keine garantierte Menge.
 - Facecam oben etwa ein Drittel, Inhalt unten zwei Drittel; unsichere Schnitte nicht ungeprüft veröffentlichen.
 - Keine Telegram-Freigabe erforderlich. Bereits veröffentlichte Clips nicht duplizieren.
 
 Diese Angaben sind ein Entscheidungsschnappschuss, keine Bestätigung des aktuellen Laufzustands. Bei Widerspruch gilt die neuere ausdrückliche Nutzeranweisung.
+
+## Aktueller Auftrag CM-017
+
+Status: **Zur Prüfung**, lokal implementiert und bereitgestellt. Profilbezogenes `daily_publish_limit` mit Standard zehn und dauerhafter Budgetzählung in `publication_ledger`. Ein Upload reserviert unmittelbar vor dem Start atomar einen freien Platz. Bestätigte Uploads dieses Berliner Kalendertags zählen mit; unklare Übermittlungen werden nicht vorschnell als gescheitert freigegeben. Job-Löschungen, Neustarts und Profilwechsel setzen bereits verwendete Plätze nicht zurück. Mitternacht eröffnet den nächsten Tag; ausgefallene Tage werden nicht zusätzlich nachgeholt. Stundenlimit, Facecam-Prüfung, Zielbindung und Sperre unklarer Uploads bleiben erhalten.
+
+Geltungsbereich: YouTube-Uploads dieser lokalen ClipMac-Installation je Zielprofil. Manuelle oder andere externe YouTube-Uploads sowie der separate Windows-Worker werden nicht per API abgeglichen oder mitgezählt. Die angezeigte Zahl ist daher kein vollständiger Uploadzähler des YouTube-Kanals und keine von YouTube vorgegebene Plattformgrenze.
+
+Die Betriebsprüfung zu Beginn des Auftrags am 06.12.2026 ergab null heutige Veröffentlichungen. Die Automatik war für die Umstellung pausiert und wurde nach Deployment wieder aktiviert; der YouTube-Zugang bleibt abgelaufen oder widerrufen. Dieser Kontofehler ist von der Tagesbegrenzung getrennt; das Limit repariert keine Anmeldung. Keine OAuth-Aktion oder neue Veröffentlichung als Teil dieses Auftrags behaupten. Kids bleibt deaktiviert. Aktuellen Status nach Änderungen erneut prüfen.
+
+Verifiziert: 231 Tests ausgeführt, acht bestehende TikTok-Umgebungstests übersprungen, keine Fehler; darunter 14 neue Tageslimit-Tests, Profilmigration und Planungsgrenzen. JS-Syntax und synthetische Desktop-/Mobilbedienung bestanden. Produktion am 07.12.2026 um 00:03 Uhr nach Sicherung `runtime/code-backups/daily-limit-20261207-000302` aktualisiert; SQLite `quick_check=ok`, ein Listener und übereinstimmende produktive Code-Dateien. Die Migration erhielt 186 bestätigte Uploaddatensätze und 78 historische Löschquittungen. Live-Status am 07.12.: Limit zehn, null verbraucht/reserviert, zehn verfügbar; Originalprofil aktiviert, Kids deaktiviert. Der separate Auth-Test bestätigt weiterhin den Anmeldefehler. Weitere Belege in [STUDIO.md](docs/STUDIO.md).
+
+Bei Rücknahme von CM-017 die Automatik pausiert lassen, bis eine gleichwertige Tagesgrenze aktiv ist: Ältere Versionen kennen das Limit nicht. Aktuelle Datenbank und Verbrauchsquittungen behalten.
+
+### Späterer Betriebsstand am 07.12.2026, 02:16 Uhr
+
+Auf Betreiberauftrag wurde die bestehende Google-Verbindung für den ursprünglichen Clip-Kanal mit denselben YouTube-Rechten erneuert. Kanalidentität anschließend per API bestätigt und die durch den Anmeldevorgang pausierte Automatik ausdrücklich wieder gestartet. Ein neuer Papaplatte-Upload wurde über die YouTube-API als öffentlich, verarbeitet und erfolgreich bestätigt. Der Tagesstand war danach eins von zehn, ohne laufende Reservierung oder Uploadfehler; Kids blieb deaktiviert. Die Anmeldesperre aus der Deployment-Abnahme weiter oben ist damit für diesen Zeitpunkt behoben. Keine Aussage über dauerhafte Token-Gültigkeit; aktuellen Zugang und Tagesstand weiterhin live prüfen. Keine Code- oder Limitänderung bei dieser Wiederaufnahme.
 
 ## Warum die bisherigen Betriebsregeln wichtig sind
 
@@ -44,7 +60,7 @@ CM-014 speichert YouTube-Kanäle getrennt und bindet Jobs an ihr Ziel. CM-015 er
 
 Es gibt keine parallelen Encoder-Pipelines und keinen öffentlich erreichbaren Webdienst. Am 02.12.2026 ist zusätzlich ein Kids-Kanal verbunden, sein Profil bleibt deaktiviert. Das Black-Stories-Konto ist noch nicht erfolgreich registriert; eine OAuth-Rückkehrseite allein bestätigt die Verbindung nicht. Lemo-Opuscar wurde als Quelle bestätigt. Die Integration übernimmt fertige lokale MP4-Dateien per Dashboard oder `scripts/import_finished_video.py`; der Generator wird weder installiert noch automatisch ausgeführt. Details: [Studio](docs/STUDIO.md) und [Lemo-Übergabe](docs/LEMO-HANDOFF.md).
 
-## Verifikation und Übergabe
+## Historische Verifikation CM-015 am 30.11.2026
 
 CM-015 ist lokal integriert und am 30.11.2026 um 01:23 Uhr nach Sicherung von Code, SQLite und Einstellungen in die lokale Produktion übernommen. Der Server antwortet auf Port 8768; es existiert nur ein Listener. SQLite `quick_check` liefert `ok`, die additive Spalte `not_before` ist vorhanden. Der bestehende Kanal wurde als verbundenes, aktiviertes Profil mit Papaplatte/168 Stunden/Top10/3 je 60 Minuten übernommen. Die globale Automatik war vor dem Deployment pausiert und bleibt pausiert; dies ist von der Profilaktivierung getrennt. Keine fertigen Clips warteten auf Upload.
 
@@ -57,7 +73,7 @@ CM-015 ist lokal integriert und am 30.11.2026 um 01:23 Uhr nach Sicherung von Co
 
 Keine Tokens, Browserprofile, echte Lerndaten oder Kopien der produktiven Datenbank als Übergabe-Artefakte verwenden.
 
-## Aktueller Auftrag CM-016
+## Abgeschlossene Umsetzung CM-016, Review noch offen
 
 Leere Clip-Auswahl nach belegtem Top-10/Deduplizierungsproblem repariert. Optionaler profilbezogener Suchlauf erweitert bei leerer Warteschlange bis zur aktuellen Obergrenze; bekannte IDs/VOD-Überlappungen werden vor dem Top-Limit ausgeschlossen. Die Suche hört beim ersten Fenster mit geeigneten unbekannten Quellen auf, auch wenn weniger als zehn vorliegen. Facecam-Fehler bleiben eine getrennte Ursache; die Qualitätsprüfung wurde nicht entfernt. Ein bereits im Hauptinhalt sichtbares Gesicht löst beim Wegsehen/Aufstehen des Streamers nicht mehr allein einen falschen Fullcam-Wechsel aus. Die Gesichtserkennung identifiziert keine Personen und garantiert keinen guten Schnitt.
 

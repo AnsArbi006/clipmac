@@ -54,6 +54,19 @@ class ProfileTests(unittest.TestCase):
         profiles.save(B,{'enabled':True});profiles.save(A,{'enabled':False})
         self.assertEqual([c['channel_id'] for c in profiles.configs()],[B])
 
+    def test_daily_limit_defaults_migrates_and_stays_channel_specific(self):
+        state.atomic_json(self.root/'channel_profiles.json',
+                          {'version':1,'profiles':{A:{'channel_id':A,'enabled':True,'streamers':['papaplatte']}}})
+        self.assertEqual(profiles.config_for(A)['daily_publish_limit'],10)
+        self.assertEqual(profiles.config_for(B)['daily_publish_limit'],10)
+        profiles.save(A,{'daily_publish_limit':5})
+        self.assertEqual(profiles.config_for(A)['daily_publish_limit'],5)
+        self.assertEqual(profiles.config_for(B)['daily_publish_limit'],10)
+        for value in (0,-1,101,True,10.5,'10',None):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                profiles.save(A,{'daily_publish_limit':value})
+        self.assertEqual(profiles.config_for(A)['daily_publish_limit'],5)
+
     def test_typed_validation_and_safe_description_templates(self):
         for changes in [{'top_per_streamer':True},{'lookback_hours':0},{'enabled':'true'},
                         {'token':'no'},{'streamers':['../../outside']},{'description_template':'{title.__class__}'},
