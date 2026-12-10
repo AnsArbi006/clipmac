@@ -14,7 +14,7 @@ Stand: 10.12.2026. Diese Datei beschreibt Arbeitsorte, Entscheidungen und offene
 | Bereich | Ort / Bedeutung |
 | --- | --- |
 | Quellcode | [AnsArbi006/clipmac](https://github.com/AnsArbi006/clipmac) |
-| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-021-performance-dashboard` |
+| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-022-studio-analytics-layout` |
 | Lokale Produktion | `~/Library/Application Support/ClipMac` |
 | Historischer Projektordner | `~/Documents/Codex/2026-11-17/frage-gibt-also-ich-hab-geh`; Wiederherstellungsquelle, kein zweiter Runtime-Start |
 | Lokales Dashboard | `http://127.0.0.1:8768` |
@@ -32,7 +32,15 @@ GitHub verwaltet den Quellcode. Google verbindet den YouTube-Zielkanal. Ein GitH
 
 Diese Angaben sind ein Entscheidungsschnappschuss, keine Bestätigung des aktuellen Laufzustands. Bei Widerspruch gilt die neuere ausdrückliche Nutzeranweisung.
 
-## Aktueller Auftrag CM-021
+## Aktueller Auftrag CM-022
+
+Status: Zur Prüfung, lokal bereitgestellt. Branch `task/CM-022-studio-analytics-layout`, auf CM-021 aufgebaut. Der Betreiber möchte sowohl Optik als auch Statistikansicht ähnlich YouTube Studio. Reine Frontendarbeit: helles Studio, große Kennzahlen-/Verlaufsfläche, Top-Videos und kompakte Kanalübersicht. Keine neuen Google-Rechte oder Produktionsregeln. [Datengrenzen und Abnahme](docs/STUDIO-ANALYTICS-LAYOUT.md).
+
+CM-022 am 10.12.2026 um 06:07 Berlin als fünf Frontenddateien ohne Neustart bereitgestellt. 373 Tests ausgeführt, acht bestehende Skips, keine Fehler. HTTP-Auslieferung, unveränderte Jobs/Quittungen/Konfiguration und aktiver Einzelserver bestätigt. Neue visuelle Desktop-/Mobilabnahme noch offen wegen der laufenden manuellen Google-Übergabe; die frühere CM-021-Sichtprüfung ist dafür kein Nachweis.
+
+Der manuelle Google-Schritt aus CM-021 bleibt offen: Zwei-Faktor-Anmeldung im Google-Konto, danach Analytics API im vorhandenen Projekt aktivieren. Noch keine echten Tages- oder Abo-Berichte als verifiziert ausgeben.
+
+## Vorheriger Auftrag CM-021
 
 Status: Zur Prüfung, [Draft-PR #13](https://github.com/AnsArbi006/clipmac/pull/13), Branch `task/CM-021-performance-dashboard`, auf CM-020 aufgebaut. Performance ist die Startseite; historische Streamer erhalten Profile mit Videobestand, Aufrufen und optionalen Analytics-Daten. Betrieb/Warteschlange bleiben getrennt. Ein privater Cache aktualisiert bekannte Videos auch nach den bisherigen 1-/2-/24h-Checkpoints weiter. Faktenvertrag und Abnahme: [PERFORMANCE-DASHBOARD.md](docs/PERFORMANCE-DASHBOARD.md).
 

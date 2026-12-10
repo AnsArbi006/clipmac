@@ -8,6 +8,8 @@ Lokale Twitch-zu-Shorts-Pipeline für macOS: Clips auswählen, Stille kürzen, H
 
 ## ClipMac Studio
 
+CM-022 richtet die Analyseansicht an der Struktur von YouTube Studio aus: helle Oberfläche, große Kennzahlen-/Verlaufsfläche und Top-Videos. Tagesverläufe benötigen passende Analytics-Berichte; fehlende Werte bleiben sichtbar. [Aufbau und Grenzen](docs/STUDIO-ANALYTICS-LAYOUT.md).
+
 CM-021 ergänzt ein Performance-Dashboard und Streamer-Profile: aktuelle Kanal- und Videozahlen, Quellenvergleich und optionale YouTube-Analytics-Zeiträume mit direkt zuordenbaren Abos. Warteschlange und Verarbeitung liegen im separaten Betriebsbereich. [Datendefinitionen und Grenzen](docs/PERFORMANCE-DASHBOARD.md).
 
 CM-020 ordnet das Studio in getrennte Arbeitsbereiche: Übersicht, Warteschlange, Videobibliothek, Kanäle & Regeln, Import, Integrationen und Aktivität. Kanalbezogene Tagesbudgets und konkrete Wartegründe stehen direkt neben den nächsten Videos. Große Vorschauen, Such- und Statusfilter erleichtern die Schnittbewertung. [Aufbau und Abnahme](docs/STUDIO-REWORK.md).

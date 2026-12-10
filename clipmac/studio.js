@@ -15,6 +15,7 @@ function studioParseStreamerLimits(value,streamers){
  return limits;
 }
 function renderStudio(s){
+ if($('automation-state')){$('automation-state').textContent=s.active?'Automatik aktiv':'Automatik pausiert';$('automation-state').dataset.active=String(Boolean(s.active));}
  studioLatest=s;
  $('studio-date').textContent=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'numeric',month:'long'}).format(new Date());
  const hours=Number(s.settings.lookback_hours||0);$('lookback-display').textContent=hours>=24&&hours%24===0?`${hours/24} Tage`:`${hours} Stunden`;
@@ -150,7 +151,7 @@ function renderStudioReport(s){const report=s.studio?.report;if(!report){$('stud
 
 /* Workspace navigation is presentation-only: it never changes the active account. */
 const studioViews = {
- overview: ['Dashboard', 'Deine Reichweite, Videos und stärksten Streamer im Überblick.'],
+ overview: ['Kanalanalysen', 'Verstehe deine Reichweite und finde heraus, welche Videos funktionieren.'],
  streamers: ['Streamer', 'Vergleiche deine Quellen und sieh alle Videos eines Streamers.'],
  operations: ['Betrieb', 'Automatik, Verarbeitung und Tagesbudget an einem Ort.'],
  plan: ['Warteschlange', 'Sieh, welcher Clip wohin geht, wann er frühestens erscheint und worauf er wartet.'],

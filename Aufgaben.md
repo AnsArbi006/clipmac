@@ -41,8 +41,10 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 | CM-018 | P1 | Stil C: bewegte Einzelwort-Untertitel und sparsame Kameraimpulse | M | CM-017 | Zur Prüfung |
 | CM-019 | P1 | Papaplatte/ohnePixel 5+5, getrennte Suche und passende Sprachen | M | CM-018 | Zur Prüfung |
 | CM-020 | P1 | Studio komplett neu ordnen: Navigation, Übersicht, Queue und Videobibliothek | L | CM-019 | Zur Prüfung |
+| CM-021 | P1 | Performance-Dashboard und Streamer-Profile | L | CM-020 | Zur Prüfung |
+| CM-022 | P1 | Studio-Optik und Analytics-Aufbau | M | CM-021 | Zur Prüfung |
 
-**Aktueller Auftrag vom 10.12.2026: CM-020, vollständiges UI-/UX-Rework bei unverändertem 5+5-Betrieb.**
+**Aktueller Auftrag vom 10.12.2026: CM-022, Gestaltung und Statistikansicht ähnlich YouTube Studio, auf CM-020/CM-021 aufgebaut.**
 
 CM-020: getrennte Ansichten, kanalbezogene Tagesbudgets und konkrete Wartegründe, große Videovorschauen, verständliche Filter, fokuserhaltende Bedienung und Desktop-/Mobilprüfung. Bestehende Konten-, Import-, Feedback-, TikTok- und Telegramfunktionen erhalten. Keine geänderten Uploadlimits, keine neue KI-Pipeline, keine produktiven Testaktionen. Details: [Studio-Rework](docs/STUDIO-REWORK.md).
 
@@ -324,3 +326,14 @@ Die Grenze gilt ausschließlich für YouTube-Uploads dieser ClipMac-Installation
 **Abnahme:** Synthetische Daten und Mock-APIs; Desktop, Mobilansicht, Filter und Videovorschau. Echte Standardstatistiken und zusätzliche Analytics-Freigabe getrennt verifizieren. Details: [PERFORMANCE-DASHBOARD.md](docs/PERFORMANCE-DASHBOARD.md).
 
 CM-021-Abnahme: 363 Tests, acht bestehende Skips, reale Basisstatistiken erfolgreich. Analytics-OAuth ist verbunden; Google Cloud blockiert die noch nötige API-Aktivierung bis zur Zwei-Faktor-Anmeldung. Keine produktiven Testuploads. Details siehe PERFORMANCE-DASHBOARD.md.
+
+
+## CM-022 – Studio-Optik und Analytics-Aufbau
+
+**Status:** Zur Prüfung, lokal bereitgestellt. Branch `task/CM-022-studio-analytics-layout`, auf CM-021 / PR #13 aufgebaut.
+
+**Auftrag:** Gestaltung und Statistikansicht ähnlich YouTube Studio: helle Navigation, kompakte Filter, große Kennzahlen-/Verlaufsfläche, Top-Videos mit Vorschaubildern und weiterhin Streamer-Profile. Backend und Betriebsregeln beibehalten.
+
+**Grenzen:** Tageswerte nur aus echten Analytics-Berichten; kein erfundener Streamerverlauf, keine fiktiven Echtzeitwerte oder Vorperiodenänderungen. Die manuelle Google-2FA-Einrichtung aus CM-021 bleibt separat offen. [Umsetzung und Abnahme](docs/STUDIO-ANALYTICS-LAYOUT.md).
+
+CM-022-Abnahme: 373 Tests, acht bestehende Skips; JavaScript-/Diff-Prüfung sauber. Frontend am 10.12.2026 um 06:07 Berlin ohne Neustart bereitgestellt, HTTP-Auslieferung und unveränderter Betriebszustand bestätigt. Neue visuelle Browserabnahme und produktive Analytics-Tagesberichte bleiben offen.
