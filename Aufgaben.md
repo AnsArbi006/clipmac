@@ -311,3 +311,16 @@ Die Grenze gilt ausschließlich für YouTube-Uploads dieser ClipMac-Installation
 **Betrieb:** Neuer Standard nur für neu verarbeitete Quellen. Bestehende fertige/veröffentlichte Fassungen weder ersetzen noch automatisch neu einplanen; Tageslimit zehn und Stundenpakete drei beibehalten. Vor Deployment pausieren, laufende Aufträge abschließen lassen, sichern und nur freigegebene Code-Dateien übertragen. Den gespeicherten Produktionswert `silence_min_seconds` gezielt auf 0,6 anpassen; ein neuer Code-Default allein ändert den alten gespeicherten Wert nicht. Keine Vorschau- oder Videodateien im Repository.
 
 **Abnahme:** Tests für Wortzeiten, sichere ASS-Inhalte, animierte Textgrenzen, fehlende Schrift, Impulslimit/-abstand, Kamera-only-Effekt und Zeitbezüge bei mehreren Szenen. Tatsächlicher FFmpeg-Render mit Dauer-/A/V-Prüfung und visueller Kontrolle der akzeptierten Gestaltung. Bestehende Tageslimit-, Recovery- und Uploadprüfungen müssen weiter bestehen. Zustand/Dateien fertiger und veröffentlichter Jobs vor/nach Deployment vergleichen. Belege und offene Punkte in [KINETIC-STYLE.md](docs/KINETIC-STYLE.md) ergänzen.
+
+
+## CM-021 – Performance-Dashboard und Streamer-Profile
+
+**Status:** Zur Prüfung, lokal bereitgestellt. [Draft-PR #13](https://github.com/AnsArbi006/clipmac/pull/13). Branch `task/CM-021-performance-dashboard`, auf CM-020 aufgebaut.
+
+**Auftrag:** Hauptdashboard mit Gesamt-/Videoaufrufen und Kanal-/Streamerfiltern. Eigene Streamer-Ansicht mit Profil, allen lokalen Videos und Performance einschließlich direkt zuordenbarer gewonnener Abos. Warteschlange und Verarbeitung in getrennte Arbeitsbereiche verschieben.
+
+**Umsetzung:** Sechsstündiger lesender Collector für ältere wie neue Videos, unabhängiger privater Cache, strikte Kanalprüfung und Deduplizierung. Optionaler separater Analytics-OAuth-Zugang. Zeiträume und Veröffentlichungskohorten auseinanderhalten, fehlende Daten und Berichtslatenz sichtbar machen. Kein neues ML-Training und keine Änderung von 5+5, Tageslimit oder Uploadzielen.
+
+**Abnahme:** Synthetische Daten und Mock-APIs; Desktop, Mobilansicht, Filter und Videovorschau. Echte Standardstatistiken und zusätzliche Analytics-Freigabe getrennt verifizieren. Details: [PERFORMANCE-DASHBOARD.md](docs/PERFORMANCE-DASHBOARD.md).
+
+CM-021-Abnahme: 363 Tests, acht bestehende Skips, reale Basisstatistiken erfolgreich. Analytics-OAuth ist verbunden; Google Cloud blockiert die noch nötige API-Aktivierung bis zur Zwei-Faktor-Anmeldung. Keine produktiven Testuploads. Details siehe PERFORMANCE-DASHBOARD.md.

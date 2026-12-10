@@ -8,6 +8,8 @@ Lokale Twitch-zu-Shorts-Pipeline für macOS: Clips auswählen, Stille kürzen, H
 
 ## ClipMac Studio
 
+CM-021 ergänzt ein Performance-Dashboard und Streamer-Profile: aktuelle Kanal- und Videozahlen, Quellenvergleich und optionale YouTube-Analytics-Zeiträume mit direkt zuordenbaren Abos. Warteschlange und Verarbeitung liegen im separaten Betriebsbereich. [Datendefinitionen und Grenzen](docs/PERFORMANCE-DASHBOARD.md).
+
 CM-020 ordnet das Studio in getrennte Arbeitsbereiche: Übersicht, Warteschlange, Videobibliothek, Kanäle & Regeln, Import, Integrationen und Aktivität. Kanalbezogene Tagesbudgets und konkrete Wartegründe stehen direkt neben den nächsten Videos. Große Vorschauen, Such- und Statusfilter erleichtern die Schnittbewertung. [Aufbau und Abnahme](docs/STUDIO-REWORK.md).
 
 Das Studio verwaltet mehrere verbundene YouTube-Kanäle mit eigenen Regeln, Zielgruppenflag und Warteschlangen. Aktivierte Profile werden abwechselnd von seriellen Workern bedient; die ausgewählte Ansicht ist unabhängig davon. Der Veröffentlichungsplan zeigt Vorschauen, Schätzzeiten und Wartegründe. Fertige MP4-Dateien, etwa aus Lemo-Opuscar, lassen sich einem Zielkanal übergeben und frühestens zu einem gewählten Zeitpunkt veröffentlichen. Ein bestehender OAuth-Client kann für weitere Google-Anmeldungen wiederverwendet werden. Bereits eingeplante Videos behalten ihren Zielkanal.

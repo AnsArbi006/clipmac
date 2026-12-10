@@ -198,6 +198,50 @@ def install_studio_fixture():
     engine_snapshot._synthetic_studio = True
     Engine.snapshot = engine_snapshot
     studio.snapshot = studio_fixture_snapshot
+    from .insights import InsightsService
+    original_insights = InsightsService.snapshot
+
+    def insights_snapshot(self, state, account_state):
+        data = original_insights(self, state, account_state)
+        return insights_fixture_snapshot(data)
+
+    InsightsService.snapshot = insights_snapshot
+
+
+def insights_fixture_snapshot(data):
+    """Explicit fake observations only; never credentials or external video IDs."""
+    from .environment import DEVELOPMENT
+    if not DEVELOPMENT:
+        raise RuntimeError("Synthetische Statistiken benötigen den Entwicklungsmodus.")
+    data = deepcopy(data)
+    now = data['generated_at']
+    for channel in data['channels']:
+        channel['stats'] = {'views': 28400, 'subscribers': 160, 'video_count': 18,
+                            'observed_at': now - 60, 'availability': 'available',
+                            'stale': False, 'hidden_subscribers': False}
+        channel['analytics'] = {'connected': True, 'state': 'synthetic', 'periods': {}}
+        for period in ('7', '28', '90', 'all'):
+            channel['analytics']['periods'][period] = {
+                'channel_id': channel['id'], 'start_date': '2026-11-12', 'end_date': '2026-12-09',
+                'timezone': 'America/Los_Angeles', 'observed_at': now - 60,
+                'summary': {'views': 12000, 'subscribersGained': 24, 'estimatedMinutesWatched': 1700},
+                'coverage': {'requested_videos': 2, 'returned_videos': 2, 'complete': True},
+                'daily': [], 'stale': False, 'synthetic': True}
+    for index, video in enumerate(data['videos']):
+        if video['status'] not in {'published', 'uploaded_private'}:
+            continue
+        value = 1800 + index * 710
+        video.update(counts_toward_totals=True, synthetic=True)
+        video['stats'] = {'views': value, 'likes': 31 + index, 'comments': 4,
+                          'availability': 'public', 'observed_at': now - 60,
+                          'stale': False, 'source': 'synthetic', 'ownership_verified': True}
+        video['checkpoint_24h'] = {'views': value // 2, 'age_seconds': 86430,
+                                  'availability': 'public', 'observed_at': now - 3600}
+        video['analytics'] = {period: {'views': value // 2, 'likes': 18, 'comments': 2,
+                                      'subscribersGained': 3, 'subscribersLost': 0}
+                              for period in ('7', '28', '90', 'all')}
+    data['synthetic'] = True
+    return data
 
 
 def main():

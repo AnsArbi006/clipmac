@@ -602,3 +602,6 @@ body > div[role=status] { margin-left: var(--sidebar-width); color: #fff; font-s
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Secondary navigation keeps production controls away from performance. */
+.nav-section-label{display:block;color:#a6b1b2;font-size:10px;font-weight:650;letter-spacing:.08em;padding:22px 12px 8px;line-height:1.6}

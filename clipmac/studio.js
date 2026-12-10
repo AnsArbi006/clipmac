@@ -33,7 +33,7 @@ function renderStudio(s){
    list.append(card)
   }
  }
- renderStudioPlan(s);renderStudioProfiles(s);renderStudioReport(s);renderStudioOverview(s);
+ renderStudioPlan(s);renderStudioProfiles(s);renderStudioReport(s);renderStudioOverview(s);if(typeof renderInsights==='function')renderInsights(s);
 }
 function renderStudioPlan(s){
  const plan=s.studio?.plan||studioFallbackPlan(s),items=[...(plan.items||[])];
@@ -150,7 +150,9 @@ function renderStudioReport(s){const report=s.studio?.report;if(!report){$('stud
 
 /* Workspace navigation is presentation-only: it never changes the active account. */
 const studioViews = {
- overview: ['Übersicht', 'Deine nächsten Videos und der aktuelle Stand.'],
+ overview: ['Dashboard', 'Deine Reichweite, Videos und stärksten Streamer im Überblick.'],
+ streamers: ['Streamer', 'Vergleiche deine Quellen und sieh alle Videos eines Streamers.'],
+ operations: ['Betrieb', 'Automatik, Verarbeitung und Tagesbudget an einem Ort.'],
  plan: ['Warteschlange', 'Sieh, welcher Clip wohin geht, wann er frühestens erscheint und worauf er wartet.'],
  library: ['Videobibliothek', 'Vorschauen ansehen, Schnitte bewerten und konkrete Probleme melden.'],
  channels: ['Kanäle & Regeln', 'Verbinde deine Konten und verwalte jeden Kanal unabhängig.'],
@@ -182,7 +184,8 @@ function showStudioView(focus=true) {
  if(studioView==='plan'&&['upcoming','published','blocked'].includes(route.filter)){
   studioPlanFilter=route.filter;studioPlanKey='';if(studioLatest)renderStudioPlan(studioLatest);
  }
- if(studioView!=='library'&&typeof gallerySuspendPreview==='function')gallerySuspendPreview();
+ if(studioLatest&&typeof renderInsights==='function')renderInsights(studioLatest);
+ if(studioView!=='library'&&studioView!=='streamers'&&studioView!=='overview'&&typeof gallerySuspendPreview==='function')gallerySuspendPreview();
  if(focus){$('page-title').focus({preventScroll:true});window.scrollTo({top:changed?studioScrollPositions.get(studioView)||0:0,behavior:'instant'})}
 }
 function studioOverviewModel(s,channelId) {
