@@ -14,7 +14,7 @@ Stand: 10.12.2026. Diese Datei beschreibt Arbeitsorte, Entscheidungen und offene
 | Bereich | Ort / Bedeutung |
 | --- | --- |
 | Quellcode | [AnsArbi006/clipmac](https://github.com/AnsArbi006/clipmac) |
-| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-019-balanced-streamers` |
+| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-020-studio-rework` |
 | Lokale Produktion | `~/Library/Application Support/ClipMac` |
 | Historischer Projektordner | `~/Documents/Codex/2026-11-17/frage-gibt-also-ich-hab-geh`; Wiederherstellungsquelle, kein zweiter Runtime-Start |
 | Lokales Dashboard | `http://127.0.0.1:8768` |
@@ -32,7 +32,13 @@ GitHub verwaltet den Quellcode. Google verbindet den YouTube-Zielkanal. Ein GitH
 
 Diese Angaben sind ein Entscheidungsschnappschuss, keine Bestätigung des aktuellen Laufzustands. Bei Widerspruch gilt die neuere ausdrückliche Nutzeranweisung.
 
-## Aktueller Auftrag CM-019
+## Aktueller Auftrag CM-020
+
+Status: Zur Prüfung, Branch `task/CM-020-studio-rework`, auf CM-019 aufgebaut. Vollständiges UI-/UX-Rework mit sieben getrennten Ansichten, kanalbezogener Übersicht, sichtbaren Wartegründen, großen Videovorschauen und fokuserhaltender Galerie. Alle Uploadregeln und Kontodaten bleiben erhalten. Design und Prüffälle: [STUDIO-REWORK.md](docs/STUDIO-REWORK.md). Am 10.12.2026 um 05:19 Uhr lokal bereitgestellt. 314 Tests ausgeführt, acht bestehende TikTok-Umgebungsskips, keine Fehler; JS-Syntax und diff-check sauber. Synthetische Browserprüfung: alle sieben Ansichten bei 375 CSS-Pixeln ohne horizontalen Seitenüberlauf; Desktop bei 1600 CSS-Pixeln, Navigation, Such-/Kanalfilter, echtes lokales Testvideo, Bewertung im Dialog, Terminaufklappen, reduzierte Bewegung und sichtbare Verbindungswarnung nach Serverstopp. Eine neue OAuth-Anmeldung oder Veröffentlichung wurde damit nicht getestet.
+
+Bereitstellung ausschließlich von sieben Frontenddateien, ohne Worker-Neustart. Sicherung: `runtime/code-backups/studio-rework-20261210-051952`. Gleicher Server-PID vor/nach Übernahme, Automatik weiterhin aktiv, 1409 Jobs, unveränderte Jobs/Quittungen/Löschhistorie sowie Konfigurations- und Kontodateien; SQLite quick_check=ok. Produktive UI zeigt den tatsächlichen Wartegrund: zehn von zehn heutigen Uploadplätzen verbraucht, drei fertige Schnitte vorhanden, nächstes geschätztes Fenster 11.12.2026 um 00:00 Berlin. Keine zusätzlichen Uploads oder Änderungen am 5+5-Modus durch diesen Auftrag. Die Codeübergabe und menschliche Designabnahme bleiben Review, kein Merge.
+
+## Vorheriger Auftrag CM-019
 
 Status: Zur Prüfung, Branch `task/CM-019-balanced-streamers`, auf CM-018 aufgebaut. Zusätzliche Quoten je Quelle in `streamer_daily_limits`, Sprache je Quelle in `streamer_languages`. Gesamtbudget, Stundenpakete, Kanalbindung, Facecam-Pflicht und Stil C bleiben erhalten. Fehlende geeignete Clips eines Streamers geben dessen Plätze nicht für den anderen frei. Quellenverbrauch über Löschen und Neustart erhalten, unbekannte historische Quellen konservativ behandeln. Suche erweitert getrennt pro Streamer; vorhandene Papaplatte-Queue darf ohnePixel nicht blockieren. Metadaten und Transkription für ohnePixel auf Englisch, Papaplatte weiter Deutsch.
 

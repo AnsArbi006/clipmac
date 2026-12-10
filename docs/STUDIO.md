@@ -1,5 +1,7 @@
 # ClipMac Studio: Konten und Veröffentlichungsübersicht
 
+Die neue Informationsarchitektur und Abnahme von CM-020 sind in [STUDIO-REWORK.md](STUDIO-REWORK.md) beschrieben. Die folgenden Betriebsregeln gelten weiterhin.
+
 Stand: 07.12.2026. Spezifikation und Abnahmegrenzen für CM-014 bis CM-017. Alle vier Ausbaustufen sind lokal integriert und bereitgestellt. Mock-Tests, lokale UI-/Migrationsprüfung und echte Betriebsnachweise werden unten getrennt ausgewiesen.
 
 ## Ein neues YouTube-Konto verbinden
