@@ -1,44 +1,717 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClipMac Studio · Kanäle & Veröffentlichungen</title><link rel="stylesheet" href="/learning.css">
-<style>
-:root{color-scheme:dark;--bg:#101314;--surface:#1a1e20;--line:#303739;--muted:#a6afb1;--text:#eef2ed;--accent:#c5ef83}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1180px;margin:0 auto;padding:40px 28px 70px}header{display:flex;justify-content:space-between;align-items:center;margin-bottom:36px}.brand{font-weight:750;font-size:22px;letter-spacing:-.7px}.brand span{color:var(--accent)}.local{font-size:12px;color:var(--muted)}h1{font-size:40px;letter-spacing:-1.7px;line-height:1.15;margin:0 0 12px}h2{font-size:19px;margin:0 0 16px}p{margin:0 0 16px;color:var(--muted)}.hero{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:28px}.buttons{display:flex;gap:10px;flex-wrap:wrap}button,.linkbutton{border:1px solid var(--line);border-radius:9px;background:#242b2b;color:var(--text);padding:11px 16px;cursor:pointer;font:inherit;text-decoration:none;display:inline-block}button.primary{background:var(--accent);color:#192112;border-color:var(--accent);font-weight:700}button:hover,.linkbutton:hover{filter:brightness(1.1)}button:disabled{opacity:.45;cursor:wait}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #9acbf6;outline-offset:3px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}.stat,.panel{border:1px solid var(--line);border-radius:14px;background:var(--surface)}.stat{padding:18px 20px}.stat b{display:block;font-size:25px}.stat span{font-size:12px;color:var(--muted)}.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:22px}.panel{padding:23px;margin-bottom:22px}.status{padding:12px 16px;border-radius:9px;background:#242d25;color:#d9edc8;margin-bottom:18px}label{display:block;color:var(--muted);font-size:13px;margin:14px 0 6px}input[type=text],input[type=password],input[type=number],select{background:#101516;color:var(--text);border:1px solid #46504e;border-radius:7px;padding:10px 12px;width:100%;font:inherit}input[type=checkbox]{accent-color:var(--accent)}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}small{color:var(--muted);display:block;font-size:12px;margin:6px 0 12px}a{color:#c5ef83}summary{cursor:pointer;font-weight:600;margin:14px 0}.job{padding:16px 0;border-top:1px solid var(--line)}.job-title{font-weight:650;margin:5px 0}.badge{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--accent)}.job small{margin-bottom:8px}.job button,.job a.linkbutton{padding:6px 10px;font-size:12px}.empty{text-align:center;padding:48px 20px;color:var(--muted)}.empty b{display:block;color:var(--text);margin-bottom:8px}.events{max-height:240px;overflow:auto;font-size:12px;color:var(--muted)}.event{padding:7px 0;border-bottom:1px solid var(--line)}.message{display:none;margin:15px 0;padding:12px;background:#492c29;color:#ffd4cc;border-radius:8px}.message.show{display:block}.setup{font-size:13px}.setup li{margin:10px 0}.hint{font-size:12px;color:var(--muted);margin-top:18px}.keyline{display:flex;justify-content:space-between;gap:10px;margin:10px 0}.yes{color:var(--accent)}@media(max-width:800px){.grid{grid-template-columns:1fr}.hero{align-items:start;flex-direction:column}.stats{grid-template-columns:1fr 1fr}h1{font-size:33px}main{padding:24px 18px}}
-dialog{color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:16px;width:min(620px,94vw);max-height:92vh;padding:24px}dialog::backdrop{background:#000b}dialog video{display:block;max-height:290px;width:100%;background:#080b0c;border-radius:8px}textarea{width:100%;min-height:100px;resize:vertical;background:#101516;color:var(--text);border:1px solid #46504e;border-radius:7px;padding:12px;font:inherit}textarea:focus-visible,select:focus-visible{outline:3px solid #9acbf6;outline-offset:3px}.dialog-heading{display:flex;justify-content:space-between;align-items:center;gap:16px}.dialog-heading h2{margin:0}.report-list{margin-top:12px;border-left:3px solid var(--accent);padding-left:12px}.report-list p{font-size:13px;margin:8px 0}.report-note{white-space:pre-wrap;color:var(--text)}.report-list ul{padding-left:20px;font-size:13px;color:var(--muted)}.report-comparison{display:grid;grid-template-columns:1fr 1fr;gap:12px}.report-comparison figure{margin:0}.report-comparison img{width:100%;height:190px;object-fit:contain;background:#101314}.report-comparison figcaption{font-size:12px;color:var(--muted)}#report-error{color:#ffd4cc}#report-use-time{margin-top:8px}[hidden]{display:none!important}</style><link rel="stylesheet" href="/gallery.css"><link rel="stylesheet" href="/tiktok.css"><link rel="stylesheet" href="/studio.css"></head><body><a class="skip-link" href="#studio-main">Zum Studio</a><aside class="studio-sidebar"><a class="studio-wordmark" href="#overview"><span class="studio-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor"/></svg></span>ClipMac<span>Studio</span></a><span class="sidebar-label">DEIN ARBEITSPLATZ</span><nav aria-label="Studio-Navigation"><a href="#overview" class="selected">Übersicht</a><a href="#publishing-plan">Veröffentlichungen</a><a href="#channel-hub">Kanäle <span id="sidebar-accounts">0</span></a><a href="#studio-create">Profile & Import</a><a href="#video-library">Videobibliothek</a><a href="#studio-integrations">Integrationen</a><button type="button" id="sidebar-settings">Einstellungen</button></nav><div class="sidebar-bottom"><span class="local-dot" aria-hidden="true"></span><strong>Lokal auf deinem Mac</strong><p>Deine Dateien bleiben hier. Für automatische Uploads muss dein Mac wach und online sein.</p><span class="sidebar-version">CLIPMAC / CREATOR TOOLS</span></div></aside><main id="studio-main">
-<header id="overview"><div class="studio-breadcrumb">Arbeitsplatz <span>/</span> <strong>Übersicht</strong></div><div class="header-actions"><span class="local"><i></i> Auf deinem Mac</span><div class="buttons"><button id="start" class="primary">Automatik starten</button><button id="pause">Pausieren</button></div><button id="open-settings">Einstellungen</button></div></header>
-
-<section class="studio-intro"><div><span class="eyebrow">DEIN CONTENT. DEIN PLAN.</span><h1>Dein Studio. Alles im Blick.</h1><p>Verbinde deine Kanäle, behalte Uploads im Blick und mach aus guten Momenten fertige Shorts.</p></div><div class="studio-date" id="studio-date"></div></section><div id="content-policy" class="status" hidden></div><div id="batch-status" class="status" hidden></div><div id="message" class="message" role="alert"></div><div id="status" class="status" aria-live="polite">Lade Status …</div>
-<section class="stats" aria-label="Studio-Überblick"><div class="stat"><b id="lookback-display">—</b><span>ZEITFENSTER</span></div><div class="stat"><b id="count">0</b><span>CLIPS IN ARBEIT</span></div><div class="stat"><b id="ready">0</b><span>BEREIT ZUM UPLOAD</span></div><div class="stat"><b id="spacing">Ohne Wartezeit</b><span>UPLOADPLAN</span></div></section>
-
-<section class="studio-section daily-report" id="studio-report" aria-labelledby="daily-report-title"><div class="section-heading"><div><span class="eyebrow">HEUTE IM STUDIO</span><h2 id="daily-report-title">Tagesübersicht</h2></div><span id="report-day" class="section-chip"></span></div><div id="daily-counts" class="daily-counts"></div><div id="daily-alerts" class="daily-alerts" role="status" aria-live="polite"></div></section><div class="studio-workspace"><section class="studio-section plan-section" id="publishing-plan" aria-labelledby="plan-title"><div class="section-heading"><div><span class="eyebrow">VERÖFFENTLICHUNGEN</span><h2 id="plan-title">Was als Nächstes kommt</h2></div><span class="section-chip" id="plan-timezone">Europe/Berlin</span></div><div class="plan-summary"><span class="plan-pulse" aria-hidden="true"></span><div><strong id="plan-next">Plan wird geladen …</strong><p id="plan-explainer">Geschätzte Zeiten berücksichtigen den aktuellen Uploadplan.</p></div></div><div class="plan-toolbar"><div class="plan-tabs" role="group" aria-label="Veröffentlichungen filtern"><button type="button" data-plan-filter="upcoming" aria-pressed="true">Anstehend</button><button type="button" data-plan-filter="published" aria-pressed="false">Veröffentlicht</button><button type="button" data-plan-filter="blocked" aria-pressed="false">Prüfen</button></div><span id="plan-count"></span></div><div id="plan-items" class="plan-items" aria-live="polite"></div><p class="plan-footnote">Zeiten sind Schätzungen. Verarbeitung, Freigaben, Plattformlimits und ein schlafender Mac können sie verschieben.</p></section><section class="studio-section accounts-section" id="channel-hub" aria-labelledby="accounts-title"><div class="section-heading"><div><span class="eyebrow">KONTEN & ZIELE</span><h2 id="accounts-title">Deine YouTube-Kanäle</h2></div><span class="section-chip" id="accounts-total">0</span></div><p class="section-description">Einmal verbinden. Im Studio verwalten.</p><div id="channel-list" class="channel-list"></div><button type="button" class="primary connect-channel" id="studio-connect">+ YouTube-Kanal verbinden</button><p id="connect-help" class="connect-help">Die Anmeldung öffnet sich sicher bei Google. Dein Passwort gehört nicht ins Studio.</p><div class="account-mode"><strong>Eigener Ablauf für jeden Kanal</strong><p>Aktivierte Kanalprofile veröffentlichen abwechselnd über einen gemeinsamen Uploaddienst. Jeder Clip behält seinen Zielkanal. Neue Konten starten deaktiviert.</p></div><details id="studio-google-setup" class="studio-setup"><summary>Google-Verbindung einrichten</summary><p>Die OAuth-App wird einmal eingerichtet. Danach reicht für weitere Kanäle die Google-Anmeldung.</p><button type="button" id="studio-open-oauth">Grundeinrichtung öffnen</button></details><div id="account-feedback" role="status" aria-live="polite"></div></section></div><div class="studio-create-grid" id="studio-create"><section class="studio-section profile-section" aria-labelledby="profile-title"><div class="section-heading"><div><span class="eyebrow">KANALPROFILE</span><h2 id="profile-title">Jeder Kanal, sein eigener Ablauf</h2></div><span class="section-chip">Pro Kanal</span></div><p class="section-description">Wähle einen verbundenen Kanal und lege seine Inhalte und Veröffentlichungsregeln fest.</p><form id="channel-profile-form"><label for="profile-channel">YouTube-Kanal</label><select id="profile-channel" required></select><div id="profile-daily-status" class="profile-daily-status" role="status" aria-live="polite" hidden><strong id="profile-daily-count"></strong><span id="profile-daily-note"></span></div><fieldset id="profile-fields"><div class="two"><div><label for="profile-content">Inhaltsvorlage</label><select id="profile-content"><option value="clips">Twitch-Clips</option><option value="kids">Kinderinhalte</option><option value="black_stories">Black Stories</option></select></div><div><label for="profile-enabled">Veröffentlichungen</label><label class="profile-toggle"><input id="profile-enabled" type="checkbox"> Kanalprofil aktivieren</label></div></div><p id="profile-kind-hint" class="form-hint"></p><div id="profile-twitch-fields"><label for="profile-streamers">Twitch-Kanäle · mit Komma getrennt</label><input id="profile-streamers" type="text" placeholder="zum Beispiel papaplatte"><div class="two"><div><label for="profile-lookback">Zeitfenster · Stunden</label><input id="profile-lookback" type="number" min="1" max="720" value="168"></div><div><label for="profile-top">Beste Clips pro Streamer</label><input id="profile-top" type="number" min="1" max="20" value="10"></div></div><div class="profile-discovery"><label class="profile-toggle" for="profile-expand"><input id="profile-expand" type="checkbox" aria-describedby="profile-discovery-hint"> Suchzeitraum bei leerer Warteschlange erweitern</label><div id="profile-expand-limit" hidden><label for="profile-max-days">Maximaler Suchzeitraum · Tage</label><input id="profile-max-days" type="number" min="1" max="30" step="any" value="30" aria-describedby="profile-discovery-hint"></div><p id="profile-discovery-hint" class="form-hint" aria-live="polite"></p></div></div><div class="two"><div><label for="profile-batch">Videos pro Paket</label><input id="profile-batch" type="number" min="1" max="20" value="3"></div><div><label for="profile-gap">Paketabstand · Minuten</label><input id="profile-gap" type="number" min="1" max="1440" value="60"></div></div><label for="profile-daily-limit">Max. Videos pro Tag</label><input id="profile-daily-limit" type="number" min="1" max="100" step="1" required value="10" aria-describedby="profile-daily-help"><p id="profile-daily-help" class="form-hint">Pro YouTube-Kanal und Kalendertag in Europe/Berlin. Nach Erreichen des Limits frühestens ab 00:00 Uhr weiter; Paketabstände und weitere Prüfungen gelten weiterhin.</p><label class="profile-toggle kids-toggle"><input id="profile-kids" type="checkbox"> YouTube: Diese Inhalte sind für Kinder</label><p class="form-hint">Diese Angabe wird an YouTube übermittelt. Die Vorlage „Kinderinhalte“ schaltet sie zunächst ein; prüfe sie passend zu deinen tatsächlichen Videos.</p><button class="primary" id="profile-save" type="submit">Kanalprofil speichern</button></fieldset><p id="profile-feedback" role="status" aria-live="polite"></p></form></section><section class="studio-section import-section" aria-labelledby="import-title"><div class="section-heading"><div><span class="eyebrow">EIGENE VIDEOS</span><h2 id="import-title">Fertigen Short importieren</h2></div><span class="section-chip">MP4</span></div><p class="section-description">Lade ein fertig geschnittenes Hochformatvideo hoch und wähle seinen Zielkanal. Bis 3 Minuten und 500 MiB.</p><form id="video-import-form"><label for="import-channel">YouTube-Zielkanal</label><select id="import-channel" required></select><label class="import-drop" id="import-drop" for="import-file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m0 0L7 8m5-5 5 5M4 15v5h16v-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><strong id="import-file-label">Video hier ablegen oder auswählen</strong><span>Fertiger Short · MP4 · maximal 500 MiB</span><input id="import-file" type="file" accept="video/mp4,.mp4"></label><label for="import-title-input">YouTube-Titel</label><input id="import-title-input" type="text" required maxlength="100" placeholder="Dein Titel"><label for="import-description">Beschreibung</label><textarea id="import-description" rows="3" maxlength="5000" placeholder="#Shorts"></textarea><div id="import-progress-area" hidden><div class="import-progress-heading"><span id="import-progress-label">Datei wird übertragen …</span><strong id="import-progress-number">0 %</strong></div><progress id="import-progress" max="100" value="0" aria-label="Dateiübertragung"></progress></div><p class="import-warning" id="import-publish-note">Der Import landet in der Warteschlange. Ist sein Kanalprofil aktiviert und die Automatik gestartet, kann er anschließend veröffentlicht werden.</p><button class="primary" id="import-submit" type="submit">Video importieren</button><p id="import-feedback" role="status" aria-live="polite"></p></form></section></div><section class="learning-intro" aria-label="Bewertungen"><div><b>Dein Blick macht den Unterschied.</b><span> Gut, mittel oder schlecht? Bewerte den fertigen Schnitt.</span></div><div class="learning-total"><b id="rated-count">0</b><span> bewertet</span><a href="/api/learning/export" download="clipmac-lerndaten.json">Daten exportieren ↗</a></div></section><div class="grid library-layout"><div><section class="panel library-panel" id="video-library"><div class="library-heading"><div><h2>Deine Videobibliothek <span id="library-count"></span></h2><p id="library-subtitle">Alle deine Clips an einem Ort.</p></div><button id="scan">Nach neuen Clips suchen</button></div>
-<div class="library-toolbar"><div class="filter-tabs" role="group" aria-label="Videos filtern"><button data-filter="all" aria-pressed="true">Alle Clips</button><button data-filter="unrated" aria-pressed="false">Unbewertet</button><button data-filter="ready" aria-pressed="false">Bereit</button><button data-filter="published" aria-pressed="false">Veröffentlicht</button><button data-filter="problems" aria-pressed="false">Probleme</button></div><div class="library-search"><label class="sr-only" for="clip-search">Clips durchsuchen</label><input id="clip-search" type="search" placeholder="Titel oder Streamer suchen …"><label class="sr-only" for="creator-filter">Streamer filtern</label><select id="creator-filter"><option value="">Alle Streamer</option></select><label class="sr-only" for="clip-sort">Sortierung</label><select id="clip-sort"><option value="recent">Neueste zuerst</option><option value="views">Twitch-Aufrufe</option></select></div></div>
-<div id="jobs" aria-label="Videogalerie"></div><div class="gallery-footer"><span id="visible-count"></span><button id="load-more" hidden>Weitere Clips anzeigen</button></div><div class="library-links"><a href="/video/style-preview" target="_blank">Neue Wort-Untertitel ansehen ↗</a><a href="/layout" target="_blank">Bildaufteilung ansehen ↗</a><a id="demo" href="/video/demo" target="_blank" hidden>Testvideo ↗</a></div></section>
-<details class="panel activity-panel"><summary>Aktivität & Verarbeitung</summary><div id="events" class="events"></div></details></div>
-</div><section id="studio-integrations" class="studio-section integrations-section"><div class="section-heading"><div><span class="eyebrow">DEIN WORKFLOW</span><h2>Weitere Integrationen</h2></div><span class="section-chip">Optional</span></div><details><summary>TikTok · Uploadlauf & Status</summary><section class="panel tiktok-panel" aria-labelledby="tiktok-heading">
-<div class="tiktok-heading"><div class="tiktok-identity"><span class="tiktok-icon" aria-hidden="true">♪</span><div><h2 id="tiktok-heading">TikTok <span id="tiktok-account"></span></h2><p>Deine fertigen Clips. Ein eigener Uploadlauf.</p></div></div><span id="tiktok-phase" class="tiktok-phase">Lade Status …</span></div>
-<div class="tiktok-layout"><div><div class="tiktok-progress-label"><strong id="tiktok-progress-label">Noch kein Auftrag</strong><span id="tiktok-progress-number"></span></div><progress id="tiktok-progress" max="1" value="0" aria-label="Fortschritt des TikTok-Auftrags"></progress><p id="tiktok-current" class="tiktok-current" aria-live="polite"></p><p id="tiktok-message" class="tiktok-message"></p></div><div class="tiktok-controls"><button id="tiktok-start" class="primary" disabled>Uploads starten</button><button id="tiktok-stop" disabled>Stoppen</button><button id="tiktok-check">Status prüfen</button><button id="tiktok-connect">Anmeldung erneuern</button></div></div>
-<div class="tiktok-counts"><div><b id="tiktok-ready">—</b><span>bereit</span></div><div><b id="tiktok-public">—</b><span>öffentlich bestätigt</span></div><div><b id="tiktok-review">—</b><span>TikTok prüft noch</span></div><div><b id="tiktok-unclear">—</b><span>Ergebnis prüfen</span></div></div>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Übersicht · ClipMac Studio</title>
+<link rel="stylesheet" href="/learning.css">
+<link rel="stylesheet" href="/gallery.css">
+<link rel="stylesheet" href="/tiktok.css">
+<link rel="stylesheet" href="/studio.css">
+</head>
+<body>
+<a class="skip-link" href="#studio-main">Zum Inhalt springen</a>
+<aside class="studio-sidebar">
+<a class="studio-wordmark" href="#overview">
+<span class="studio-logo" aria-hidden="true">
+<svg viewBox="0 0 24 24">
+<path d="M8 5v14l11-7z" fill="currentColor"/>
+</svg>
+</span>
+<strong>ClipMac <small>CREATOR STUDIO</small>
+</strong>
+</a>
+<span class="sidebar-label">ARBEITSPLATZ</span>
+<button type="button" id="mobile-nav-toggle" aria-expanded="false" aria-controls="studio-navigation">Menü öffnen</button>
+<nav id="studio-navigation" aria-label="Studio-Navigation">
+<a href="#overview" data-view="overview">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/>
+</svg>
+<span>Übersicht</span>
+</a>
+<a href="#plan" data-view="plan">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M8 3v4m8-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v13H3V7a2 2 0 0 1 2-2Z M7 14h3m4 0h3m-10 3h3"/>
+</svg>
+<span>Warteschlange</span>
+</a>
+<a href="#library" data-view="library">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M4 4h16v16H4z M10 8l6 4-6 4Z"/>
+</svg>
+<span>Videobibliothek</span>
+</a>
+<a href="#channels" data-view="channels">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M15 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2 M12 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z M17 4a4 4 0 0 1 0 8m2 3a4 4 0 0 1 4 4v2"/>
+</svg>
+<span>Kanäle & Regeln</span>
+<span id="sidebar-accounts">0</span>
+</a>
+<a href="#import" data-view="import">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M12 16V3m-5 5 5-5 5 5M4 15v6h16v-6"/>
+</svg>
+<span>Video importieren</span>
+</a>
+<a href="#integrations" data-view="integrations">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="m8 3 0 6m8-6v6M6 9h12v3a6 6 0 0 1-12 0V9Zm6 9v4"/>
+</svg>
+<span>Integrationen</span>
+</a>
+<a href="#activity" data-view="activity">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M3 12h4l3-8 4 16 3-8h4"/>
+</svg>
+<span>Aktivität</span>
+</a>
+</nav>
+<div class="sidebar-bottom">
+<button type="button" id="sidebar-settings">Einstellungen</button>
+<div class="sidebar-local">
+<span class="local-dot" aria-hidden="true">
+</span> Lokal auf deinem Mac</div>
+<p>Automatische Uploads brauchen einen wachen, verbundenen Mac.</p>
+</div>
+</aside>
+<main id="studio-main" tabindex="-1">
+<header class="studio-topbar">
+<div class="studio-breadcrumb">Studio <span>/</span> <strong id="breadcrumb-page">Übersicht</strong>
+</div>
+<div class="header-actions">
+<span id="connection-state" class="connection-state" role="status">Verbinde …</span>
+<div class="buttons">
+<button id="start" class="primary">Automatik starten</button>
+<button id="pause">Pausieren</button>
+</div>
+<button id="open-settings" class="topbar-settings">Einstellungen</button>
+</div>
+</header>
+<div class="page-heading">
+<div>
+<h1 id="page-title" tabindex="-1">Übersicht</h1>
+<p id="page-description">Deine nächsten Videos und der aktuelle Stand.</p>
+</div>
+<span class="studio-date" id="studio-date">
+</span>
+</div>
+<div id="message" class="message" role="alert">
+</div>
+<div id="connection-warning" class="status" role="alert" hidden>Die Verbindung zu ClipMac ist unterbrochen. Der angezeigte Stand kann veraltet sein. Verbindung wird automatisch erneut geprüft.</div>
+<section id="view-overview" class="studio-view" aria-label="Übersicht">
+<div class="overview-toolbar">
+<label for="overview-channel">Kanal im Überblick</label>
+<select id="overview-channel">
+<option value="">Kein Kanal verbunden</option>
+</select>
+<a href="#channels" class="text-link">Kanäle verwalten →</a>
+</div>
+<div class="overview-banner" id="overview-run">
+<div>
+<span class="eyebrow">AUTOMATIK & VERÖFFENTLICHUNG</span>
+<h2 id="overview-run-heading">Status wird geladen …</h2>
+<p id="overview-run-detail">Die aktuellen Daten erscheinen gleich.</p>
+</div>
+<a href="#plan" class="linkbutton">Warteschlange öffnen →</a>
+</div>
+<div class="overview-metrics">
+<article class="overview-metric">
+<span>Heute hochgeladen</span>
+<strong id="overview-published">—</strong>
+<small>Lokale Uploadquittungen · Berlin</small>
+</article>
+<article class="overview-metric">
+<span>Fertig geschnitten</span>
+<strong id="overview-ready">—</strong>
+<small>Weitere Uploadprüfungen gelten</small>
+</article>
+<article class="overview-metric">
+<span>In Vorbereitung</span>
+<strong id="overview-processing">—</strong>
+<small>Suche, Download und Schnitt</small>
+</article>
+<a class="overview-metric" href="#plan?filter=blocked">
+<span>Zu prüfen</span>
+<strong id="overview-problems">—</strong>
+<small>Fehler und Sperren im Bestand →</small>
+</a>
+</div>
+<div class="overview-grid">
+<section class="studio-section">
+<div class="section-heading">
+<div>
+<span class="eyebrow">ALS NÄCHSTES</span>
+<h2>Deine nächsten Videos</h2>
+</div>
+<a href="#plan" class="text-link">Alle ansehen →</a>
+</div>
+<div class="overview-upcoming-list" id="overview-upcoming">
+</div>
+<p class="form-hint">Termine sind Schätzungen. Ein fertiger Schnitt ist noch keine Veröffentlichung.</p>
+</section>
+<section class="studio-section budget-panel">
+<div class="section-heading">
+<div>
+<span class="eyebrow">DEIN VERÖFFENTLICHUNGSPLAN</span>
+<h2>Tagesbudget</h2>
+</div>
+</div>
+<strong id="overview-budget-total" class="budget-total">—</strong>
+<p id="overview-budget-note">
+</p>
+<div id="overview-sources">
+</div>
+<a href="#channels" class="text-link">Regeln bearbeiten →</a>
+</section>
+</div>
+<section class="studio-section overview-attention" id="overview-attention" hidden>
+<div class="section-heading">
+<h2>Das braucht deine Aufmerksamkeit</h2>
+<a href="#plan?filter=blocked" class="text-link">Prüffälle öffnen →</a>
+</div>
+<div id="overview-alerts">
+</div>
+</section>
+</section>
+<section id="view-plan" class="studio-view" aria-label="Warteschlange" hidden>
+<section class="studio-section plan-section" id="publishing-plan" aria-labelledby="plan-title">
+<div class="section-heading">
+<div>
+<span class="eyebrow">VERÖFFENTLICHUNGEN</span>
+<h2 id="plan-title">Deine Upload-Warteschlange</h2>
+</div>
+<span class="section-chip" id="plan-timezone">Europe/Berlin</span>
+</div>
+<div class="plan-summary">
+<span class="plan-pulse" aria-hidden="true">
+</span>
+<div>
+<strong id="plan-next">Plan wird geladen …</strong>
+<p id="plan-explainer">Geschätzte Zeiten berücksichtigen den aktuellen Uploadplan.</p>
+</div>
+</div>
+<div class="plan-toolbar">
+<div class="plan-tabs" role="group" aria-label="Veröffentlichungen filtern">
+<button type="button" data-plan-filter="upcoming" aria-pressed="true">Anstehend</button>
+<button type="button" data-plan-filter="published" aria-pressed="false">Veröffentlicht</button>
+<button type="button" data-plan-filter="blocked" aria-pressed="false">Prüfen</button>
+</div>
+<label class="sr-only" for="plan-channel">Zielkanal filtern</label>
+<select id="plan-channel">
+<option value="">Alle Kanäle</option>
+</select>
+<span id="plan-count">
+</span>
+</div>
+<div id="plan-items" class="plan-items" aria-live="polite">
+</div>
+<button type="button" id="plan-more" hidden>Weitere Einträge anzeigen</button>
+<p class="plan-footnote">Zeiten sind Schätzungen. Verarbeitung, Freigaben, Plattformlimits und ein schlafender Mac können sie verschieben.</p>
+</section>
+</section>
+<section id="view-library" class="studio-view" aria-label="Videobibliothek" hidden>
+<section class="panel library-panel" id="video-library">
+<div class="library-heading">
+<div>
+<h2>Alle Videos <span id="library-count">
+</span>
+</h2>
+<p id="library-subtitle">Alle deine Clips an einem Ort.</p>
+</div>
+<button id="scan">Clips suchen</button>
+</div>
+<div class="library-toolbar">
+<div class="filter-tabs" role="group" aria-label="Videos filtern">
+<button data-filter="all" aria-pressed="true">Alle Clips</button>
+<button data-filter="unrated" aria-pressed="false">Unbewertet</button>
+<button data-filter="working" aria-pressed="false">In Arbeit</button>
+<button data-filter="ready" aria-pressed="false">Bereit</button>
+<button data-filter="published" aria-pressed="false">Veröffentlicht</button>
+<button data-filter="problems" aria-pressed="false">Probleme</button>
+</div>
+<div class="library-search">
+<label class="sr-only" for="clip-search">Clips durchsuchen</label>
+<input id="clip-search" type="search" placeholder="Titel oder Streamer suchen …">
+<label class="sr-only" for="creator-filter">Streamer filtern</label>
+<select id="creator-filter">
+<option value="">Alle Streamer</option>
+</select>
+<label class="sr-only" for="clip-sort">Sortierung</label>
+<select id="clip-sort">
+<option value="recent">Neueste zuerst</option>
+<option value="views">Twitch-Aufrufe</option>
+</select>
+</div>
+</div>
+<div id="jobs" aria-label="Videogalerie">
+</div>
+<div class="gallery-footer">
+<span id="visible-count">
+</span>
+<button id="load-more" hidden>Weitere Clips anzeigen</button>
+</div>
+<div class="library-links">
+<a href="/video/style-preview" target="_blank">Neue Wort-Untertitel ansehen ↗</a>
+<a href="/layout" target="_blank">Bildaufteilung ansehen ↗</a>
+<a id="demo" href="/video/demo" target="_blank" hidden>Testvideo ↗</a>
+</div>
+</section>
+<section class="learning-intro" aria-label="Bewertungen">
+<div>
+<b>Dein Blick macht den Unterschied.</b>
+<span> Gut, mittel oder schlecht? Bewerte den fertigen Schnitt.</span>
+</div>
+<div class="learning-total">
+<b id="rated-count">0</b>
+<span> bewertet</span>
+<a href="/api/learning/export" download="clipmac-lerndaten.json">Daten exportieren ↗</a>
+</div>
+</section>
+</section>
+<section id="view-channels" class="studio-view" aria-label="Kanäle und Regeln" hidden>
+<div class="channels-grid">
+<section class="studio-section accounts-section" id="channel-hub" aria-labelledby="accounts-title">
+<div class="section-heading">
+<div>
+<span class="eyebrow">KONTEN & ZIELE</span>
+<h2 id="accounts-title">Deine YouTube-Kanäle</h2>
+</div>
+<span class="section-chip" id="accounts-total">0</span>
+</div>
+<p class="section-description">Kontoverbindungen und Kanalprofile sind getrennt. Jeder Clip behält seinen Zielkanal.</p>
+<div id="channel-list" class="channel-list">
+</div>
+<button type="button" class="primary connect-channel" id="studio-connect">+ YouTube-Kanal verbinden</button>
+<p id="connect-help" class="connect-help">Die Anmeldung öffnet sich sicher bei Google. Dein Passwort gehört nicht ins Studio.</p>
+<div class="account-mode">
+<strong>Eigener Ablauf für jeden Kanal</strong>
+<p>Aktivierte Kanalprofile veröffentlichen abwechselnd über einen gemeinsamen Uploaddienst. Jeder Clip behält seinen Zielkanal. Neue Konten starten deaktiviert.</p>
+</div>
+<details id="studio-google-setup" class="studio-setup">
+<summary>Google-Verbindung einrichten</summary>
+<p>Die OAuth-App wird einmal eingerichtet. Danach reicht für weitere Kanäle die Google-Anmeldung.</p>
+<button type="button" id="studio-open-oauth">Grundeinrichtung öffnen</button>
+</details>
+<div id="account-feedback" role="status" aria-live="polite">
+</div>
+</section>
+<section class="studio-section profile-section" aria-labelledby="profile-title">
+<div class="section-heading">
+<div>
+<span class="eyebrow">KANALPROFILE</span>
+<h2 id="profile-title">Regeln für diesen Kanal</h2>
+</div>
+<span class="section-chip">Pro Kanal</span>
+</div>
+<p class="section-description">Wähle einen verbundenen Kanal und lege seine Inhalte und Veröffentlichungsregeln fest.</p>
+<form id="channel-profile-form">
+<label for="profile-channel">YouTube-Kanal</label>
+<select id="profile-channel" required>
+</select>
+<div id="profile-daily-status" class="profile-daily-status" role="status" aria-live="polite" hidden>
+<strong id="profile-daily-count">
+</strong>
+<span id="profile-daily-note">
+</span>
+</div>
+<fieldset id="profile-fields">
+<div class="two">
+<div>
+<label for="profile-content">Inhaltsvorlage</label>
+<select id="profile-content">
+<option value="clips">Twitch-Clips</option>
+<option value="kids">Kinderinhalte</option>
+<option value="black_stories">Black Stories</option>
+</select>
+</div>
+<div>
+<label for="profile-enabled">Veröffentlichungen</label>
+<label class="profile-toggle">
+<input id="profile-enabled" type="checkbox"> Kanalprofil aktivieren</label>
+</div>
+</div>
+<p id="profile-kind-hint" class="form-hint">
+</p>
+<div id="profile-twitch-fields">
+<label for="profile-streamers">Twitch-Kanäle · mit Komma getrennt</label>
+<input id="profile-streamers" type="text" placeholder="zum Beispiel papaplatte">
+<div class="two">
+<div>
+<label for="profile-lookback">Zeitfenster · Stunden</label>
+<input id="profile-lookback" type="number" min="1" max="720" value="168">
+</div>
+<div>
+<label for="profile-top">Beste Clips pro Streamer</label>
+<input id="profile-top" type="number" min="1" max="20" value="10">
+</div>
+</div>
+<div class="profile-discovery">
+<label class="profile-toggle" for="profile-expand">
+<input id="profile-expand" type="checkbox" aria-describedby="profile-discovery-hint"> Suchzeitraum bei leerer Warteschlange erweitern</label>
+<div id="profile-expand-limit" hidden>
+<label for="profile-max-days">Maximaler Suchzeitraum · Tage</label>
+<input id="profile-max-days" type="number" min="1" max="30" step="any" value="30" aria-describedby="profile-discovery-hint">
+</div>
+<p id="profile-discovery-hint" class="form-hint" aria-live="polite">
+</p>
+</div>
+</div>
+<div class="two">
+<div>
+<label for="profile-batch">Videos pro Paket</label>
+<input id="profile-batch" type="number" min="1" max="20" value="3">
+</div>
+<div>
+<label for="profile-gap">Paketabstand · Minuten</label>
+<input id="profile-gap" type="number" min="1" max="1440" value="60">
+</div>
+</div>
+<label for="profile-daily-limit">Max. Videos pro Tag</label>
+<input id="profile-daily-limit" type="number" min="1" max="100" step="1" required value="10" aria-describedby="profile-daily-help">
+<p id="profile-daily-help" class="form-hint">Pro YouTube-Kanal und Kalendertag in Europe/Berlin. Nach Erreichen des Limits frühestens ab 00:00 Uhr weiter; Paketabstände und weitere Prüfungen gelten weiterhin.</p>
+<label class="profile-toggle kids-toggle">
+<input id="profile-kids" type="checkbox"> YouTube: Diese Inhalte sind für Kinder</label>
+<p class="form-hint">Diese Angabe wird an YouTube übermittelt. Die Vorlage „Kinderinhalte“ schaltet sie zunächst ein; prüfe sie passend zu deinen tatsächlichen Videos.</p>
+<button class="primary" id="profile-save" type="submit">Kanalprofil speichern</button>
+</fieldset>
+<p id="profile-feedback" role="status" aria-live="polite">
+</p>
+</form>
+</section>
+</div>
+</section>
+<section id="view-import" class="studio-view" aria-label="Video importieren" hidden>
+<section class="studio-section import-section" aria-labelledby="import-title">
+<div class="section-heading">
+<div>
+<span class="eyebrow">EIGENE VIDEOS</span>
+<h2 id="import-title">Fertigen Short importieren</h2>
+</div>
+<span class="section-chip">MP4</span>
+</div>
+<p class="section-description">Lade ein fertig geschnittenes Hochformatvideo hoch und wähle seinen Zielkanal. Bis 3 Minuten und 500 MiB.</p>
+<form id="video-import-form">
+<label for="import-channel">YouTube-Zielkanal</label>
+<select id="import-channel" required>
+</select>
+<label class="import-drop" id="import-drop" for="import-file">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M12 16V3m0 0L7 8m5-5 5 5M4 15v5h16v-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<strong id="import-file-label">Video hier ablegen oder auswählen</strong>
+<span>Fertiger Short · MP4 · maximal 500 MiB</span>
+<input id="import-file" type="file" accept="video/mp4,.mp4">
+</label>
+<label for="import-title-input">YouTube-Titel</label>
+<input id="import-title-input" type="text" required maxlength="100" placeholder="Dein Titel">
+<label for="import-description">Beschreibung</label>
+<textarea id="import-description" rows="3" maxlength="5000" placeholder="#Shorts">
+</textarea>
+<div id="import-progress-area" hidden>
+<div class="import-progress-heading">
+<span id="import-progress-label">Datei wird übertragen …</span>
+<strong id="import-progress-number">0 %</strong>
+</div>
+<progress id="import-progress" max="100" value="0" aria-label="Dateiübertragung">
+</progress>
+</div>
+<p class="import-warning" id="import-publish-note">Der Import landet in der Warteschlange. Ist sein Kanalprofil aktiviert und die Automatik gestartet, kann er anschließend veröffentlicht werden.</p>
+<button class="primary" id="import-submit" type="submit">Video importieren</button>
+<p id="import-feedback" role="status" aria-live="polite">
+</p>
+</form>
+</section>
+</section>
+<section id="view-integrations" class="studio-view" aria-label="Integrationen" hidden>
+<section id="studio-integrations" class="studio-section integrations-section">
+<div class="section-heading">
+<div>
+<span class="eyebrow">DEIN WORKFLOW</span>
+<h2>Weitere Integrationen</h2>
+</div>
+<span class="section-chip">Optional</span>
+</div>
+<details>
+<summary>TikTok · Uploadlauf & Status</summary>
+<section class="panel tiktok-panel" aria-labelledby="tiktok-heading">
+<div class="tiktok-heading">
+<div class="tiktok-identity">
+<span class="tiktok-icon" aria-hidden="true">♪</span>
+<div>
+<h2 id="tiktok-heading">TikTok <span id="tiktok-account">
+</span>
+</h2>
+<p>Deine fertigen Clips. Ein eigener Uploadlauf.</p>
+</div>
+</div>
+<span id="tiktok-phase" class="tiktok-phase">Lade Status …</span>
+</div>
+<div class="tiktok-layout">
+<div>
+<div class="tiktok-progress-label">
+<strong id="tiktok-progress-label">Noch kein Auftrag</strong>
+<span id="tiktok-progress-number">
+</span>
+</div>
+<progress id="tiktok-progress" max="1" value="0" aria-label="Fortschritt des TikTok-Auftrags">
+</progress>
+<p id="tiktok-current" class="tiktok-current" aria-live="polite">
+</p>
+<p id="tiktok-message" class="tiktok-message">
+</p>
+</div>
+<div class="tiktok-controls">
+<button id="tiktok-start" class="primary" disabled>Uploads starten</button>
+<button id="tiktok-stop" disabled>Stoppen</button>
+<button id="tiktok-check">Status prüfen</button>
+<button id="tiktok-connect">Anmeldung erneuern</button>
+</div>
+</div>
+<div class="tiktok-counts">
+<div>
+<b id="tiktok-ready">—</b>
+<span>bereit</span>
+</div>
+<div>
+<b id="tiktok-public">—</b>
+<span>öffentlich bestätigt</span>
+</div>
+<div>
+<b id="tiktok-review">—</b>
+<span>TikTok prüft noch</span>
+</div>
+<div>
+<b id="tiktok-unclear">—</b>
+<span>Ergebnis prüfen</span>
+</div>
+</div>
 <p class="tiktok-note">Die TikTok-Automatik nutzt ihren eigenen Uploadlauf und die dafür geltenden Filter. Der Status oben zeigt den aktuellen Stand. Stoppen beendet auch die Automatik; ein bereits abgeschickter Upload wird noch geprüft. Läuft lokal weiter, solange MacClip läuft und der Mac wach ist.</p>
-<div id="tiktok-error" class="message" role="alert"></div><details class="tiktok-history"><summary>Letzte TikTok-Uploads <span>· zuletzt bestätigter Stand</span></summary><div id="tiktok-recent"></div></details>
-</section></details><details><summary>Telegram · Freigaben & Verbindung</summary><section class="panel" id="telegram-panel"><h2>Telegram · Freigabe vor Veröffentlichung</h2><p>Der aktuelle Modus steht unten. Bei aktiver Freigabepflicht: Vorschau ansehen → freigeben, ablehnen oder Änderung melden. Bei direkter Veröffentlichung werden passende Clips ohne Telegram-Bestätigung hochgeladen.</p><div id="telegram-reviews"></div><p id="telegram-state">Verbindung wird geprüft …</p><form id="telegram-setup"><label for="telegram-token">BotFather-Token (nur lokal gespeichert)</label><input id="telegram-token" type="password" autocomplete="new-password" placeholder="Token von @BotFather" required><button type="submit">Bot verbinden</button></form><p><a id="telegram-pair" hidden target="_blank" rel="noreferrer">Eigenen Bot in Telegram öffnen und Start drücken</a></p><small>BotFather: /newbot → Name → eindeutiger Benutzername mit bot am Ende. Den Token hier eintragen. Dann den Verbindungslink öffnen. Freitext-Änderungen werden gespeichert; die Korrektur erfolgt noch nicht automatisch. Der Mac muss laufen.</small></section></details></section><dialog id="settings-dialog" aria-labelledby="settings-title"><div class="dialog-heading"><h2 id="settings-title">Dein Studio einrichten</h2><button id="close-settings" aria-label="Einstellungen schließen">Schließen</button></div><aside><section class="panel"><h2>Dein Ablauf</h2><form id="settings"><label for="streamers">Twitch-Kanäle, mit Komma getrennt</label><input id="streamers" type="text" required><label for="selection-scope">Top-Auswahl</label><select id="selection-scope"><option value="global">Insgesamt über alle Streamer</option><option value="per_streamer">Pro Streamer</option></select><div class="two"><div><label for="top">Top-Clips</label><input id="top" type="number" min="1" max="20"></div><div><label for="interval">Abstand in Minuten</label><input id="interval" type="number" min="0" max="1440"></div></div><div class="two"><div><label for="batch-size">Videos pro Paket (1 = einzeln)</label><input id="batch-size" type="number" min="1" max="20"></div><div><label for="batch-gap">Pause nach einem Paket · Minuten</label><input id="batch-gap" type="number" min="1" max="1440"></div></div><small>Veröffentlichungen werden aus fertigen Clips zusammengestellt. Der aktuelle Zeitplan und eventuelle Sperren erscheinen in der Übersicht.</small><label><input id="facecam" type="checkbox"> Facecam oben, Hauptinhalt unten</label><label for="facecam-share">Bildaufteilung</label><select id="facecam-share"><option value="0.3333333333333333">⅓ Facecam · ⅔ Hauptinhalt</option><option value="0.5">½ Facecam · ½ Hauptinhalt</option></select><small>Die aktive Qualitätsprüfung entscheidet, welche Layouts zulässig sind. Bei verpflichtendem Drittel-Layout werden Clips ohne passende Facecam nicht veröffentlicht. Gilt für neu gerenderte Clips.</small><label><input id="publish" type="checkbox"> Fertige Shorts öffentlich veröffentlichen</label><small>Der Einzelabstand gilt auch innerhalb eines Pakets. 0 Minuten = Videos eines Pakets direkt nacheinander hochladen.</small><button type="submit">Einstellungen speichern</button></form><p class="hint">Prüfung alle 15 Minuten · 1080 × 1920 · deutsche Wort-Untertitel · Stille ab 0,8 Sekunden kürzen</p></section>
-<section class="panel"><h2>Konten verbinden</h2><div class="keyline"><span>Twitch</span><span id="twitch-status">Offen</span></div><div class="keyline"><span>YouTube</span><span id="youtube-status">Später verbinden</span></div>
-<details><summary>Twitch-Zugang einrichten</summary><ol class="setup"><li>In der <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noreferrer">Twitch Developer Console</a> eine Anwendung registrieren. Als Redirect-URL kannst du <code>http://localhost</code> verwenden.</li><li>Client-ID und Client-Secret unten lokal speichern. Für die Clip-Suche genügt ein App-Zugang.</li></ol><form id="twitch"><label for="client-id">Client-ID</label><input id="client-id" type="text" autocomplete="off"><label for="client-secret">Client-Secret</label><input id="client-secret" type="password" autocomplete="off"><small>Wird nur lokal gespeichert und nicht im Chat benötigt.</small><button>Twitch-Zugang speichern</button></form></details>
-<details id="oauth-advanced"><summary>Google OAuth · einmalige Grundeinrichtung</summary><ol class="setup"><li>In der <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">Google Cloud Console</a> die YouTube Data API v3 aktivieren.</li><li>OAuth konfigurieren, das eigene Google-Konto gegebenenfalls als Testnutzer hinzufügen und einen OAuth-Client vom Typ <b>Desktop-App</b> erstellen.</li><li>Die heruntergeladene Client-JSON hier auswählen und danach anmelden.</li></ol><label for="youtube-file">Google OAuth-Client-Datei</label><input id="youtube-file" type="file" accept="application/json,.json"><small id="client-status"></small><button id="youtube-connect">Mit YouTube verbinden</button><small>Wähle bei Google den gewünschten Kanal. ClipMac zeigt ihn hier an und prüft ihn vor jedem Upload.</small></details>
-<p class="hint">Der Mac muss eingeschaltet und wach sein. Im Paket werden die Videos nacheinander hochgeladen; danach gilt die Paketpause. Einzelabstand, Paketposition und Wartezeit bleiben über Neustarts erhalten. Nach einem App-Neustart bleibt die Automatik zunächst pausiert.</p></section></aside></dialog>
-</main><dialog id="preview-dialog" aria-labelledby="preview-title"><div class="dialog-heading"><div><small>FERTIGER SHORT</small><h2 id="preview-title">Videovorschau</h2></div><button id="preview-close" aria-label="Vorschau schließen">Schließen</button></div><div class="preview-layout"><video id="preview-video" controls playsinline preload="metadata"></video><div><div id="preview-review" class="job preview-review"></div><button id="preview-report">Problem melden</button></div></div></dialog><dialog id="report-dialog" aria-labelledby="report-title"><div class="dialog-heading"><h2 id="report-title">Problem melden</h2><button id="report-close" type="button" aria-label="Schließen">✕</button></div><p id="report-clip"></p><video id="report-video" controls playsinline preload="metadata" hidden></video><form id="report-form"><label for="report-note">Was ist das Problem?</label><textarea id="report-note" required minlength="3" maxlength="3000" placeholder="Zum Beispiel: Die Facecam fehlt und das Gameplay ist zu stark vergrößert."></textarea><label for="report-position">Stelle im fertigen Video · Sekunden (optional)</label><input id="report-position" type="number" min="0" step="0.1" placeholder="Zum Beispiel 12,5"><button id="report-use-time" type="button">Aktuelle Videostelle übernehmen</button><small id="report-effect"></small><small>Dein Text, Schnittdaten und Vergleichsbilder werden lokal als Prüffall gespeichert. Die anschließende Korrektur erfolgt mit Codex.</small><p id="report-error" role="alert"></p><button id="report-save" class="primary" type="submit">Problem melden</button></form></dialog><script>
-const token='__CSRF__'; let loaded=false; let previousJobsKey='';
+<div id="tiktok-error" class="message" role="alert">
+</div>
+<details class="tiktok-history">
+<summary>Letzte TikTok-Uploads <span>· zuletzt bestätigter Stand</span>
+</summary>
+<div id="tiktok-recent">
+</div>
+</details>
+</section>
+</details>
+<details>
+<summary>Telegram · Freigaben & Verbindung</summary>
+<section class="panel" id="telegram-panel">
+<h2>Telegram · Freigabe vor Veröffentlichung</h2>
+<p>Der aktuelle Modus steht unten. Bei aktiver Freigabepflicht: Vorschau ansehen → freigeben, ablehnen oder Änderung melden. Bei direkter Veröffentlichung werden passende Clips ohne Telegram-Bestätigung hochgeladen.</p>
+<div id="telegram-reviews">
+</div>
+<p id="telegram-state">Verbindung wird geprüft …</p>
+<form id="telegram-setup">
+<label for="telegram-token">BotFather-Token (nur lokal gespeichert)</label>
+<input id="telegram-token" type="password" autocomplete="new-password" placeholder="Token von @BotFather" required>
+<button type="submit">Bot verbinden</button>
+</form>
+<p>
+<a id="telegram-pair" hidden target="_blank" rel="noreferrer">Eigenen Bot in Telegram öffnen und Start drücken</a>
+</p>
+<small>BotFather: /newbot → Name → eindeutiger Benutzername mit bot am Ende. Den Token hier eintragen. Dann den Verbindungslink öffnen. Freitext-Änderungen werden gespeichert; die Korrektur erfolgt noch nicht automatisch. Der Mac muss laufen.</small>
+</section>
+</details>
+</section>
+</section>
+<section id="view-activity" class="studio-view" aria-label="Aktivität" hidden>
+<section class="studio-section daily-report" id="studio-report" aria-labelledby="daily-report-title">
+<div class="section-heading">
+<div>
+<span class="eyebrow">DETAILS ZUM BETRIEB</span>
+<h2 id="daily-report-title">Betriebsbericht</h2>
+</div>
+<span id="report-day" class="section-chip">
+</span>
+</div>
+<div id="daily-counts" class="daily-counts">
+</div>
+<div id="daily-alerts" class="daily-alerts" role="status" aria-live="polite">
+</div>
+<p class="form-hint">Veröffentlicht und fehlgeschlagen: heute. Bereit, in Arbeit und unklar: aktueller Bestand.</p>
+</section>
+<section class="studio-section">
+<h2>Live-Aktivität</h2>
+<div id="status" class="status" aria-live="polite">Lade Status …</div>
+<div id="content-policy" class="status" hidden>
+</div>
+<div id="batch-status" class="status" hidden>
+</div>
+<div id="events" class="events">
+</div>
+</section>
+<div hidden>
+<span id="lookback-display">
+</span>
+<span id="count">
+</span>
+<span id="ready">
+</span>
+<span id="spacing">
+</span>
+</div>
+</section>
+</main>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+<div class="dialog-heading">
+<h2 id="settings-title">Einstellungen</h2>
+<button id="close-settings" aria-label="Einstellungen schließen">Schließen</button>
+</div>
+<aside>
+<section class="panel">
+<h2>Schnitt & erweiterte Regeln</h2>
+<p>Diese Einstellungen gehören zum Standardkanal. Tageslimits und Streameranteile verwaltest du unter „Kanäle & Regeln“.</p>
+<form id="settings">
+<label for="streamers">Twitch-Kanäle, mit Komma getrennt</label>
+<input id="streamers" type="text" required>
+<label for="selection-scope">Top-Auswahl</label>
+<select id="selection-scope">
+<option value="global">Insgesamt über alle Streamer</option>
+<option value="per_streamer">Pro Streamer</option>
+</select>
+<div class="two">
+<div>
+<label for="top">Top-Clips</label>
+<input id="top" type="number" min="1" max="20">
+</div>
+<div>
+<label for="interval">Abstand in Minuten</label>
+<input id="interval" type="number" min="0" max="1440">
+</div>
+</div>
+<div class="two">
+<div>
+<label for="batch-size">Videos pro Paket (1 = einzeln)</label>
+<input id="batch-size" type="number" min="1" max="20">
+</div>
+<div>
+<label for="batch-gap">Pause nach einem Paket · Minuten</label>
+<input id="batch-gap" type="number" min="1" max="1440">
+</div>
+</div>
+<small>Veröffentlichungen werden aus fertigen Clips zusammengestellt. Der aktuelle Zeitplan und eventuelle Sperren erscheinen in der Übersicht.</small>
+<label>
+<input id="facecam" type="checkbox"> Facecam oben, Hauptinhalt unten</label>
+<label for="facecam-share">Bildaufteilung</label>
+<select id="facecam-share">
+<option value="0.3333333333333333">⅓ Facecam · ⅔ Hauptinhalt</option>
+<option value="0.5">½ Facecam · ½ Hauptinhalt</option>
+</select>
+<small>Die aktive Qualitätsprüfung entscheidet, welche Layouts zulässig sind. Bei verpflichtendem Drittel-Layout werden Clips ohne passende Facecam nicht veröffentlicht. Gilt für neu gerenderte Clips.</small>
+<label>
+<input id="publish" type="checkbox"> Fertige Shorts öffentlich veröffentlichen</label>
+<small>Der Einzelabstand gilt auch innerhalb eines Pakets. 0 Minuten = Videos eines Pakets direkt nacheinander hochladen.</small>
+<button type="submit">Einstellungen speichern</button>
+</form>
+<p class="hint">Änderungen an der Bildaufteilung gelten für neue Schnitte. Fertige Videos behalten ihre Fassung.</p>
+</section>
+<section class="panel">
+<h2>Konten verbinden</h2>
+<div class="keyline">
+<span>Twitch</span>
+<span id="twitch-status">Offen</span>
+</div>
+<div class="keyline">
+<span>YouTube</span>
+<span id="youtube-status">Später verbinden</span>
+</div>
+<details>
+<summary>Twitch-Zugang einrichten</summary>
+<ol class="setup">
+<li>In der <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noreferrer">Twitch Developer Console</a> eine Anwendung registrieren. Als Redirect-URL kannst du <code>http://localhost</code> verwenden.</li>
+<li>Client-ID und Client-Secret unten lokal speichern. Für die Clip-Suche genügt ein App-Zugang.</li>
+</ol>
+<form id="twitch">
+<label for="client-id">Client-ID</label>
+<input id="client-id" type="text" autocomplete="off">
+<label for="client-secret">Client-Secret</label>
+<input id="client-secret" type="password" autocomplete="off">
+<small>Wird nur lokal gespeichert und nicht im Chat benötigt.</small>
+<button>Twitch-Zugang speichern</button>
+</form>
+</details>
+<details id="oauth-advanced">
+<summary>Google OAuth · einmalige Grundeinrichtung</summary>
+<ol class="setup">
+<li>In der <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">Google Cloud Console</a> die YouTube Data API v3 aktivieren.</li>
+<li>OAuth konfigurieren, das eigene Google-Konto gegebenenfalls als Testnutzer hinzufügen und einen OAuth-Client vom Typ <b>Desktop-App</b> erstellen.</li>
+<li>Die heruntergeladene Client-JSON hier auswählen und danach anmelden.</li>
+</ol>
+<label for="youtube-file">Google OAuth-Client-Datei</label>
+<input id="youtube-file" type="file" accept="application/json,.json">
+<small id="client-status">
+</small>
+<button id="youtube-connect">Mit YouTube verbinden</button>
+<small>Wähle bei Google den gewünschten Kanal. ClipMac zeigt ihn hier an und prüft ihn vor jedem Upload.</small>
+</details>
+<p class="hint">Der Mac muss eingeschaltet und wach sein. Im Paket werden die Videos nacheinander hochgeladen; danach gilt die Paketpause. Einzelabstand, Paketposition und Wartezeit bleiben über Neustarts erhalten. Nach einem App-Neustart bleibt die Automatik zunächst pausiert.</p>
+</section>
+</aside>
+</dialog>
+<dialog id="preview-dialog" aria-labelledby="preview-title">
+<div class="dialog-heading">
+<div>
+<small>FERTIGER SHORT</small>
+<h2 id="preview-title">Videovorschau</h2>
+</div>
+<button id="preview-close" aria-label="Vorschau schließen">Schließen</button>
+</div>
+<div class="preview-layout">
+<video id="preview-video" controls playsinline preload="metadata">
+</video>
+<div>
+<div id="preview-review" class="job preview-review">
+</div>
+<button id="preview-report">Problem melden</button>
+</div>
+</div>
+</dialog>
+<dialog id="report-dialog" aria-labelledby="report-title">
+<div class="dialog-heading">
+<h2 id="report-title">Problem melden</h2>
+<button id="report-close" type="button" aria-label="Schließen">✕</button>
+</div>
+<p id="report-clip">
+</p>
+<video id="report-video" controls playsinline preload="metadata" hidden>
+</video>
+<form id="report-form">
+<label for="report-note">Was ist das Problem?</label>
+<textarea id="report-note" required minlength="3" maxlength="3000" placeholder="Zum Beispiel: Die Facecam fehlt und das Gameplay ist zu stark vergrößert.">
+</textarea>
+<label for="report-position">Stelle im fertigen Video · Sekunden (optional)</label>
+<input id="report-position" type="number" min="0" step="0.1" placeholder="Zum Beispiel 12,5">
+<button id="report-use-time" type="button">Aktuelle Videostelle übernehmen</button>
+<small id="report-effect">
+</small>
+<small>Dein Text, Schnittdaten und Vergleichsbilder werden lokal als Prüffall gespeichert. Die anschließende Korrektur erfolgt mit Codex.</small>
+<p id="report-error" role="alert">
+</p>
+<button id="report-save" class="primary" type="submit">Problem melden</button>
+</form>
+</dialog><script>
+const token='__CSRF__'; let loaded=false,loadedChannel=''; let previousJobsKey='';
 const $=id=>document.getElementById(id);
-function show(text){$('message').textContent=text;$('message').classList.add('show')}
+function show(text){const dialog=document.querySelector('dialog[open]');let target=$('message');if(dialog){target=dialog.querySelector('.dialog-error');if(!target){target=el('p',undefined,'message dialog-error');target.setAttribute('role','alert');dialog.append(target)}}target.textContent=text;target.classList.add('show')}
 async function post(path,data={}){const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-ClipMac-Token':token},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Error(j.error||'Anfrage fehlgeschlagen');$('message').classList.remove('show');await refresh();return j}
-function action(id,fn){$(id).onclick=async()=>{try{await fn()}catch(e){show(e.message)}}}
+function action(id,fn){$(id).onclick=async()=>{const button=$(id);button.disabled=true;try{await fn()}catch(e){button.disabled=false;show(e.message)}}}
 action('start',()=>post('start'));action('pause',()=>post('pause'));action('scan',()=>post('scan'));action('youtube-connect',()=>post('youtube-connect'));
 $('settings').onsubmit=async e=>{e.preventDefault();try{await post('settings',{streamers:$('streamers').value.split(',').map(s=>s.trim()).filter(Boolean),top_per_streamer:Number($('top').value),selection_scope:$('selection-scope').value,publish_interval_minutes:Number($('interval').value),publish_batch_size:Number($('batch-size').value),publish_batch_interval_minutes:Number($('batch-gap').value),facecam:$('facecam').checked,facecam_share:Number($('facecam-share').value),publish_enabled:$('publish').checked})}catch(e){show(e.message)}};
 $('twitch').onsubmit=async e=>{e.preventDefault();try{await post('twitch',{client_id:$('client-id').value,client_secret:$('client-secret').value});$('client-secret').value='';$('client-id').value=''}catch(e){show(e.message)}};
 $('youtube-file').onchange=async()=>{try{const file=$('youtube-file').files[0];if(file)await post('youtube-client',JSON.parse(await file.text()))}catch(e){show(e.message)}};
-const labels={queued:'In Warteschlange',downloading:'Download',editing:'Schnitt + Untertitel',ready:'Bereit',uploading:'Upload läuft',published:'Veröffentlicht',uploaded_private:'Hochgeladen · Sichtbarkeit prüfen',failed:'Fehlgeschlagen',upload_unknown:'Upload prüfen',skipped:'Übersprungen',policy_blocked:'Durch Inhaltsfilter gesperrt'};
+const labels={queued:'In Warteschlange',downloading:'Download',editing:'Schnitt + Untertitel',ready:'Bereit',uploading:'Upload läuft',published:'Veröffentlicht',uploaded_private:'Hochgeladen · Sichtbarkeit prüfen',failed:'Fehlgeschlagen',upload_unknown:'Upload prüfen',skipped:'Übersprungen',policy_blocked:'Prüfung erforderlich'};
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
-async function refresh(){const response=await fetch('/api/state');if(!response.ok)throw Error('Status nicht erreichbar');const s=await response.json();if(!loaded){$('streamers').value=s.settings.streamers.join(', ');$('top').value=s.settings.top_per_streamer;$('selection-scope').value=s.settings.selection_scope||'per_streamer';$('interval').value=s.settings.publish_interval_minutes;$('batch-size').value=s.settings.publish_batch_size||1;$('batch-gap').value=s.settings.publish_batch_interval_minutes||60;$('facecam').checked=s.settings.facecam;$('facecam-share').value=String(s.settings.facecam_share);$('publish').checked=s.settings.publish_enabled;loaded=true}
+function loadAdvancedSettings(s){$('streamers').value=s.settings.streamers.join(', ');$('top').value=s.settings.top_per_streamer;$('selection-scope').value=s.settings.selection_scope||'per_streamer';$('interval').value=s.settings.publish_interval_minutes;$('batch-size').value=s.settings.publish_batch_size||1;$('batch-gap').value=s.settings.publish_batch_interval_minutes||60;$('facecam').checked=s.settings.facecam;$('facecam-share').value=String(s.settings.facecam_share);$('publish').checked=s.settings.publish_enabled;loaded=true;loadedChannel=s.settings.channel_id||''}
+let refreshPending=null;
+function refresh(){if(refreshPending)return refreshPending;refreshPending=refreshState().finally(()=>{refreshPending=null});return refreshPending}
+async function refreshState(){let s;try{const response=await fetch('/api/state');if(!response.ok)throw Error('Status nicht erreichbar');s=await response.json();if(typeof studioConnection==='function')studioConnection(true)}catch(error){if(typeof studioConnection==='function')studioConnection(false);throw error}if(!loaded||loadedChannel!==(s.settings.channel_id||''))loadAdvancedSettings(s)
 $('content-policy').hidden=!s.settings.required_game_name;$('content-policy').textContent='Nur '+s.settings.required_game_name+' · Top '+s.settings.top_per_streamer+(s.settings.selection_scope==='global'?' insgesamt':' je Streamer')+' · letzte '+s.settings.lookback_hours+' Stunden · andere Kategorien und ältere Clips werden gesperrt';
-$('status').textContent=(s.active?'Automatik läuft · '+(s.publish_stage||s.stage):'Automatik pausiert – bereit zur Einrichtung');if(s.active && s.upload_blocked_until*1000>Date.now())$('status').textContent+=' · YouTube-Tageslimit: nächster Uploadversuch '+new Date(s.upload_blocked_until*1000).toLocaleString('de-DE');if(Object.keys(s.worker_errors||{}).length)$('status').textContent='Störung: '+Object.keys(s.worker_errors).join(', ')+' · Wiederanlauf wird versucht';$('start').disabled=s.active;$('pause').disabled=!s.active;$('scan').disabled=!s.active;$('count').textContent=s.jobs.filter(j=>['queued','downloading','editing'].includes(j.status)).length;$('ready').textContent=s.jobs.filter(j=>j.status==='ready'&&!(s.reports||[]).some(r=>r.clip_id===j.id&&r.status==='open')).length;$('spacing').textContent=s.publish_batch?s.publish_batch.size+' / '+s.publish_batch.pause_minutes+' Min.':(s.settings.publish_interval_minutes===0?'Ohne Wartezeit':s.settings.publish_interval_minutes+' Minuten');$('batch-status').hidden=!s.publish_batch;if(s.publish_batch){const b=s.publish_batch;const done=b.items.filter(i=>['published','uploaded_private'].includes(i.status)).length;$('batch-status').textContent='Uploadpakete: bis zu '+b.size+' Videos · Streamer im Wechsel · danach '+b.pause_minutes+' Minuten Pause'+(b.items.length?' · aktuelles Paket: '+done+'/'+b.items.length+' hochgeladen':'')+(b.next_batch_at*1000>Date.now()?' · nächstes Paket frühestens '+new Date(b.next_batch_at*1000).toLocaleString('de-DE'):'');}$('twitch-status').textContent=s.twitch_connected?'Eingerichtet':'Noch offen';$('twitch-status').className=s.twitch_connected?'yes':'';$('youtube-status').textContent=s.youtube_connected?s.settings.channel_title:'Später verbinden';$('youtube-status').className=s.youtube_connected?'yes':'';$('client-status').textContent=s.youtube_client?'OAuth-Datei lokal gespeichert.':'';$('youtube-connect').disabled=s.auth_running;$('youtube-connect').textContent=s.auth_running?'Anmeldung läuft …':'Mit YouTube verbinden';$('demo').hidden=!s.demo_ready;
+$('status').textContent=(s.active?'Automatik läuft · '+(s.publish_stage||s.stage):'Automatik pausiert – bereit zur Einrichtung');if(s.active && s.upload_blocked_until*1000>Date.now())$('status').textContent+=' · YouTube-Tageslimit: nächster Uploadversuch '+new Date(s.upload_blocked_until*1000).toLocaleString('de-DE');if(Object.keys(s.worker_errors||{}).length)$('status').textContent='Störung: '+Object.keys(s.worker_errors).join(', ')+' · Wiederanlauf wird versucht';$('start').disabled=s.active;$('pause').disabled=!s.active;$('scan').disabled=!s.active;$('count').textContent=s.jobs.filter(j=>['queued','downloading','editing'].includes(j.status)).length;$('ready').textContent=s.jobs.filter(j=>j.status==='ready'&&!(s.reports||[]).some(r=>r.clip_id===j.id&&r.status==='open')).length;$('spacing').textContent=s.publish_batch?s.publish_batch.size+' / '+s.publish_batch.pause_minutes+' Min.':(s.settings.publish_interval_minutes===0?'Ohne Wartezeit':s.settings.publish_interval_minutes+' Minuten');$('batch-status').hidden=!s.publish_batch;if(s.publish_batch){const b=s.publish_batch;const done=(b.items||[]).filter(i=>['published','uploaded_private'].includes(i.status)).length;$('batch-status').textContent='Uploadpakete: bis zu '+b.size+' Videos · Streamer im Wechsel · danach '+b.pause_minutes+' Minuten Pause'+(b.items?.length?' · aktuelles Paket: '+done+'/'+b.items.length+' hochgeladen':'')+(b.next_batch_at*1000>Date.now()?' · nächstes Paket frühestens '+new Date(b.next_batch_at*1000).toLocaleString('de-DE'):'');}$('twitch-status').textContent=s.twitch_connected?'Eingerichtet':'Noch offen';$('twitch-status').className=s.twitch_connected?'yes':'';$('youtube-status').textContent=s.youtube_connected?s.settings.channel_title:'Später verbinden';$('youtube-status').className=s.youtube_connected?'yes':'';$('client-status').textContent=s.youtube_client?'OAuth-Datei lokal gespeichert.':'';$('youtube-connect').disabled=s.auth_running;$('youtube-connect').textContent=s.auth_running?'Anmeldung läuft …':'Mit YouTube verbinden';$('demo').hidden=!s.demo_ready;
 $('rated-count').textContent=s.learning?.rated_count||0;renderGallery(s);if(typeof renderStudio==='function')renderStudio(s);
 const events=$('events');events.replaceChildren();for(const e of s.events)events.append(el('div',new Date(e.at*1000).toLocaleTimeString('de-DE')+' · '+e.message,'event'))}
 

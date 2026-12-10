@@ -12,6 +12,8 @@ Lies zuerst [CODEX.md](CODEX.md), [README.md](README.md), den aktuellen Auftrag 
 
 ## Aktuelle Produktentscheidungen
 
+- CM-020: sieben getrennte Dashboard-Ansichten statt einer langen Sammelseite. Die Kanalauswahl in der Übersicht ist rein lesend; Kontoaktivierung und Profilaktivierung bleiben getrennt. Bestehende API-Sperren und Produktionsregeln erhalten. UI-/Testvertrag: [docs/STUDIO-REWORK.md](docs/STUDIO-REWORK.md). Frontenddateien können ohne Worker-Neustart bereitgestellt werden; keine Datenrücksetzung für einen Designwechsel.
+
 - Auftrag CM-014: einfaches Verbinden mehrerer YouTube-Kanäle, verständlicher Veröffentlichungsplan, breites Studio-Dashboard und dauerhafte Übergabedokumentation.
 - CM-015 erweitert CM-014: mehrere aktivierte Kanalprofile werden abwechselnd von seriellen Verarbeitungs- und Upload-Workern bedient. Die ausgewählte Dashboard-Ansicht ist nicht die Liste der laufenden Profile. Keine parallele Videoverarbeitung oder beliebige Skalierung behaupten.
 - Neue Kanalprofile starten deaktiviert. Konten für Kids-/Black-Stories-Inhalte sind erst nach echter Google-Anmeldung verbunden; eine UI-Vorlage ist keine Kontoverbindung. Regeln, Beschreibungsvorlage und Zielgruppenflag sind kanalbezogen.

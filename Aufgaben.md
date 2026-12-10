@@ -1,6 +1,6 @@
 # ClipMac – Arbeitsaufträge für die Weiterentwicklung
 
-Stand: 10.12.2026 (CM-019 ergänzt; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
+Stand: 10.12.2026 (CM-020 ergänzt; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
 
 ## Verbindliche Entscheidungen
 
@@ -40,8 +40,11 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 | CM-017 | P0 | Höchstens zehn Veröffentlichungen pro Berliner Kalendertag | M | CM-015, CM-016 | Zur Prüfung |
 | CM-018 | P1 | Stil C: bewegte Einzelwort-Untertitel und sparsame Kameraimpulse | M | CM-017 | Zur Prüfung |
 | CM-019 | P1 | Papaplatte/ohnePixel 5+5, getrennte Suche und passende Sprachen | M | CM-018 | Zur Prüfung |
+| CM-020 | P1 | Studio komplett neu ordnen: Navigation, Übersicht, Queue und Videobibliothek | L | CM-019 | Zur Prüfung |
 
-**Aktueller Auftrag vom 10.12.2026: CM-019, fünf Papaplatte und fünf ohnePixel bei unverändert zehn gesamt, keine Bezahlkampagnen.**
+**Aktueller Auftrag vom 10.12.2026: CM-020, vollständiges UI-/UX-Rework bei unverändertem 5+5-Betrieb.**
+
+CM-020: getrennte Ansichten, kanalbezogene Tagesbudgets und konkrete Wartegründe, große Videovorschauen, verständliche Filter, fokuserhaltende Bedienung und Desktop-/Mobilprüfung. Bestehende Konten-, Import-, Feedback-, TikTok- und Telegramfunktionen erhalten. Keine geänderten Uploadlimits, keine neue KI-Pipeline, keine produktiven Testaktionen. Details: [Studio-Rework](docs/STUDIO-REWORK.md).
 
 **Vorheriger Auftrag vom 07.12.2026: CM-018. Übergabe: [CODEX.md](CODEX.md), Details: [docs/KINETIC-STYLE.md](docs/KINETIC-STYLE.md). Vorschau C vom Nutzer gewählt; 251 Tests mit acht Umgebungsskips bestanden, lokal am 07.12.2026 bereitgestellt und gerendert; Review/Merge offen. CM-017 bleibt bereitgestellt und begrenzt weitere Uploads. Der spätere Anmelde- und Uploadnachweis vom 07.12.2026 steht in CODEX.md; keine dauerhafte Verbindung daraus ableiten.**
 

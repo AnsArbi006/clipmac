@@ -13,13 +13,16 @@ function reviewIcon(kind){
 function fmtNumber(value){return value===null||value===undefined?'—':Number(value).toLocaleString('de-DE')}
 function fmtAge(seconds){const m=Math.max(0,Math.round(seconds/60));return m<60?`${m} Min.`:`${Math.floor(m/60)} Std. ${m%60} Min.`}
 async function rateVideo(job,value,card){
+  const inPreview=Boolean(card.closest('#preview-dialog'));
   const buttons=card.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);
   const status=card.querySelector('.rating-status');status.textContent='Wird gespeichert …';status.classList.remove('rating-error');
   try{
     const response=await fetch('/api/rating',{method:'POST',headers:{'Content-Type':'application/json','X-ClipMac-Token':token},body:JSON.stringify({id:job.id,value})});
     const result=await response.json();if(!response.ok)throw Error(result.error||'Bewertung konnte nicht gespeichert werden.');
     ratingAnimations.set(job.id,Date.now());previousJobsKey='';await refresh();
-    document.querySelector(`[data-rating-clip="${job.id}"] [data-value="${value||'good'}"]`)?.focus({preventScroll:true});
+    const scope=inPreview&&$('preview-dialog').open?$('preview-dialog'):document;
+    const updated=[...scope.querySelectorAll('[data-rating-clip]')].find(item=>item.dataset.ratingClip===job.id);
+    [...(updated?.querySelectorAll('[data-value]')||[])].find(button=>button.dataset.value===(value||'good'))?.focus({preventScroll:true});
   }catch(error){status.textContent=error.message;status.classList.add('rating-error');buttons.forEach(b=>b.disabled=false)}
 }
 function renderLearning(row,job,learning){
