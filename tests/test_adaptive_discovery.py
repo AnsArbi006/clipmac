@@ -1,5 +1,6 @@
 import json
 import tempfile
+import time
 import unittest
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
@@ -159,6 +160,70 @@ class AdaptiveDiscoveryTests(unittest.TestCase):
         self.assertEqual(result["reason"], "backlog")
         self.assertEqual(self.api.call_count, calls)
         self.assertIsNone(self.store.get("third"))
+
+    def test_balanced_search_fills_missing_source_despite_other_backlog(self):
+        cfg = {**self.cfg, 'streamers': ['papaplatte', 'ohnepixel'],
+               'selection_scope': 'per_streamer', 'top_per_streamer': 5,
+               'streamer_daily_limits': {'papaplatte': 5, 'ohnepixel': 5}}
+        self.ready(self.clip('already_ready'))
+        self.clips = [self.clip('papaplatte_new'),
+                      self.clip('ohnepixel_old', hours=12, streamer_login='ohnepixel')]
+        result = self.engine.discover(cfg=cfg)
+        self.assertEqual(result['added'], 1)
+        self.assertEqual(result['sources']['papaplatte']['reason'], 'backlog')
+        self.assertEqual(result['sources']['ohnepixel']['search_windows'], [7, 24])
+        self.assertIsNone(self.store.get('papaplatte_new'))
+        self.assertEqual(self.store.get('ohnepixel_old')['clip']['discovery_lookback_hours'], 24)
+        calls = self.api.call_count
+        self.assertEqual(self.engine.discover(cfg=cfg)['added'], 0)
+        self.assertEqual(self.api.call_count, calls)
+
+    def test_balanced_search_expands_each_streamer_independently_and_caps_backlog(self):
+        cfg = {**self.cfg, 'streamers': ['papaplatte', 'ohnepixel'],
+               'selection_scope': 'per_streamer', 'top_per_streamer': 10,
+               'streamer_daily_limits': {'papaplatte': 5, 'ohnepixel': 5}}
+        self.clips = [self.clip('p' + str(i), views=100-i) for i in range(8)]
+        self.clips += [self.clip('o' + str(i), hours=40, views=100-i,
+                               streamer_login='ohnepixel') for i in range(8)]
+        result = self.engine.discover(cfg=cfg)
+        self.assertEqual(result['added'], 10)
+        self.assertEqual(result['sources']['papaplatte']['search_windows'], [7])
+        self.assertEqual(result['sources']['ohnepixel']['search_windows'], [7, 24, 72])
+        self.assertEqual({j['id'] for j in self.store.rows('queued')},
+                         {'p' + str(i) for i in range(5)} | {'o' + str(i) for i in range(5)})
+
+    def test_balanced_profile_validation_and_language_isolation(self):
+        profiles.list_profiles()
+        saved = profiles.save(A, {'streamers': ['papaplatte', 'ohnepixel'],
+            'streamer_daily_limits': {'papaplatte': 5, 'ohnepixel': 5},
+            'streamer_languages': {'papaplatte': 'de', 'ohnepixel': 'en'}})
+        self.assertEqual(saved['streamer_languages']['ohnepixel'], 'en')
+        self.assertEqual(profiles.config_for(B)['streamer_daily_limits'], {})
+        for changes in ({'streamers': ['papaplatte']},
+                        {'streamer_daily_limits': {'papaplatte': 5}},
+                        {'streamer_daily_limits': {'papaplatte': True, 'ohnepixel': 5}},
+                        {'streamer_languages': {'ohnepixel': 'zz'}},
+                        {'streamer_languages': {'OhnePixel': 'en'}}):
+            with self.assertRaises(ValueError):
+                profiles.save(A, changes)
+        self.assertEqual(profiles.config_for(A)['streamer_daily_limits'],
+                         {'papaplatte': 5, 'ohnepixel': 5})
+
+    def test_processing_prefers_source_with_free_budget_even_if_other_has_no_ready_clip(self):
+        cfg = {**self.cfg, 'streamers': ['papaplatte', 'ohnepixel'],
+               'streamer_daily_limits': {'papaplatte': 5, 'ohnepixel': 5}}
+        self.known(self.clip('p_queued'), 'queued')
+        self.known(self.clip('o_queued', streamer_login='ohnepixel'), 'queued')
+        self.ready(self.clip('o_ready', streamer_login='ohnepixel'))
+        for i in range(5):
+            clip = self.clip('p_published' + str(i))
+            self.store.add(clip, target_channel_id=A)
+            self.store.update(clip['id'], 'published', youtube_id='synthetic'+str(i), published=time.time())
+        self.engine.scan_times[A] = time.time()
+        with patch('clipmac.engine.profiles.configs', return_value=[cfg]), \
+             patch.object(self.engine, 'process_one') as process:
+            self.engine.process_cycle()
+        self.assertEqual(process.call_args.args[0]['id'], 'o_queued')
 
     def test_adaptive_marker_never_widens_discovery_ranking(self):
         old = self.clip("old", hours=20, discovery_lookback_hours=720)

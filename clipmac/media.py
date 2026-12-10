@@ -228,12 +228,16 @@ def download(clip, directory):
 
 
 def process(source, directory, clip, cfg, log):
+    from .languages import language_for_clip
     from .metadata import generate_metadata
+    # Each job owns its language. Never change the shared profile/defaults when
+    # the worker moves from an English streamer back to a German one.
+    cfg = {**cfg, "language": language_for_clip(clip, cfg)}
     directory.mkdir(parents=True, exist_ok=True)
     edited = directory / "edited.mp4"
     log(f"{clip['broadcaster_name']}: Stille kürzen")
     cut = cut_silence(source, edited, cfg)
-    log(f"{clip['broadcaster_name']}: deutsche Untertitel erkennen")
+    log(f"{clip['broadcaster_name']}: Untertitel erkennen ({cfg['language']})")
     transcript = transcribe(edited, cfg)
     atomic_json(directory / "transcript.json", transcript)
     caption_info = write_subtitles(directory / "captions.ass", transcript)
@@ -243,7 +247,7 @@ def process(source, directory, clip, cfg, log):
     atomic_json(directory / "metadata.json", metadata)
     log(f"{clip['broadcaster_name']}: Hochformat rendern")
     rendering = render_vertical(edited, directory, cfg, clip["broadcaster_name"].lower(), caption_info=caption_info)
-    result = {"file": str((directory / "final.mp4").resolve()), "metadata": metadata,
+    result = {"file": str((directory / "final.mp4").resolve()), "metadata": metadata, "language": cfg["language"],
               "edit": cut, "render": rendering, "caption_version": caption_info["version"], "caption_style": caption_info["style"], "subtitle_words": sum(len(s["words"]) for s in transcript["segments"])}
     atomic_json(directory / "result.json", result)
     return result

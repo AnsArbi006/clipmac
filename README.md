@@ -67,6 +67,7 @@ Dies erzeugt kurze Farbmuster mit Testton. Keine Streamer-Videos und kein Modell
 | Bereich | Umsetzung und Grenze |
 | --- | --- |
 | Auswahl | Twitch Helix, Ranking nach Aufrufen, Zeitfenster und optionale Kategorieprüfung; Clip-ID- und VOD-Überlappungs-Deduplizierung. Optional bei leerer Warteschlange schrittweise bis maximal 30 Tage erweitern; dann erfolgt Deduplizierung vor dem Top-Limit. Keine ML-Auswahl. |
+| Quellenverteilung | Optionale persistente Tagesanteile je Streamer, getrennte adaptive Suche und Sprache pro Quelle. Aktueller Auftrag: fünf Papaplatte (Deutsch) und fünf ohnePixel (Englisch), insgesamt höchstens zehn pro Berliner Tag. Keine Vergütungskampagnen. |
 | Schnitt | FFmpeg-Stilleerkennung, Bild/Ton gemeinsam kürzen, kurze Audio-Fades. Musikpausen sind nicht automatisch Sprechpausen. |
 | Hochformat | 1080×1920; standardmäßig ⅓ Facecam, ⅔ Inhalt; geometrisch erkannte Fullcam-Wechsel. YuNet erkennt Gesichter, die Layoutentscheidung ist heuristisch. |
 | Untertitel | faster-whisper small, lokale CPU/int8-Inferenz mit Wortzeiten; ASS mit aktivem Wort, kurzen Gruppen und maximal zwei Zeilen. Eigennamen können falsch erkannt werden. |

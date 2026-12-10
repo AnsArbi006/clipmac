@@ -17,8 +17,10 @@ FIELDS = {
     'publish_batch_interval_minutes', 'poll_minutes', 'facecam', 'facecam_share',
     'require_split_facecam', 'description_template', 'made_for_kids', 'content_type',
     'auto_expand_lookback', 'max_lookback_hours', 'daily_publish_limit',
+    'streamer_daily_limits', 'streamer_languages',
 }
-PROFILE_DEFAULTS = {'auto_expand_lookback': False, 'max_lookback_hours': 720, 'daily_publish_limit': 10}
+PROFILE_DEFAULTS = {'auto_expand_lookback': False, 'max_lookback_hours': 720, 'daily_publish_limit': 10,
+                    'streamer_daily_limits': {}, 'streamer_languages': {}}
 
 
 def _read():
@@ -40,15 +42,17 @@ def _seed():
         if channel_id in data['profiles']:
             for key, value in PROFILE_DEFAULTS.items():
                 if key not in data['profiles'][channel_id]:
-                    data['profiles'][channel_id][key] = value
+                    data['profiles'][channel_id][key] = deepcopy(value)
                     changed = True
             continue
         initial = not data['profiles'] and channel_id == cfg.get('channel_id')
-        value = {**PROFILE_DEFAULTS, **{key: deepcopy(cfg[key]) for key in FIELDS if key in cfg}}
+        value = {**deepcopy(PROFILE_DEFAULTS), **{key: deepcopy(cfg[key]) for key in FIELDS if key in cfg}}
         value.update(channel_id=channel_id, enabled=initial, description_template='',
                      made_for_kids=False, content_type='clips')
         if not initial:
             value['streamers'] = []
+            value['streamer_daily_limits'] = {}
+            value['streamer_languages'] = {}
         data['profiles'][channel_id] = value
         changed = True
     if changed:
@@ -89,6 +93,18 @@ def _validate(changes):
             raise ValueError('Ungültiger Twitch-Kanalname.')
     if 'selection_scope' in changes and changes['selection_scope'] not in {'global','per_streamer'}:
         raise ValueError('Ungültige Clip-Auswahl.')
+    for field in ('streamer_daily_limits', 'streamer_languages'):
+        if field not in changes:
+            continue
+        mapping = changes[field]
+        if (not isinstance(mapping, dict) or len(mapping) > 30
+                or any(not isinstance(k, str) or not re.fullmatch(r'[a-z0-9_]{3,25}', k) for k in mapping)):
+            raise ValueError(f'{field}: Bitte gültige Twitch-Logins als Schlüssel verwenden.')
+        if field == 'streamer_daily_limits':
+            if any(type(v) is not int or not 1 <= v <= 100 for v in mapping.values()):
+                raise ValueError('Tagesanteile müssen ganze Zahlen zwischen 1 und 100 sein.')
+        elif any(v not in ('de', 'en') for v in mapping.values()):
+            raise ValueError('Streamer-Sprachen müssen de oder en sein.')
     if 'content_type' in changes and changes['content_type'] not in {'clips','kids','black_stories'}:
         raise ValueError('Unbekannte Kanalart.')
     if 'facecam_share' in changes and (type(changes['facecam_share']) not in (int,float) or changes['facecam_share'] not in (1/3,0.5)):
@@ -113,6 +129,9 @@ def save(channel_id, changes):
         if channel_id not in {a['id'] for a in available['items']}:
             raise ValueError('Diesen YouTube-Kanal bitte zuerst verbinden.')
         value = {**data['profiles'][channel_id], **changes}
+        limits = value.get('streamer_daily_limits') or {}
+        if limits and set(limits) != set(value.get('streamers', [])):
+            raise ValueError('Für die feste Aufteilung muss jeder ausgewählte Streamer einen Tagesanteil haben. Bitte Streamer und Tagesanteile gemeinsam ändern.')
         if (value.get('auto_expand_lookback') is True and value.get('content_type', 'clips') == 'clips'
                 and value['max_lookback_hours'] < value['lookback_hours']):
             raise ValueError('Das maximale Suchalter muss mindestens so groß wie das Startfenster sein.')

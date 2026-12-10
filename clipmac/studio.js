@@ -6,6 +6,14 @@ function studioNode(tag,text,cls){return el(tag,text,cls)}
 function studioSafeImage(url,title){const img=studioNode('img');img.alt=title;img.width=120;img.height=68;img.loading='lazy';if(typeof url==='string'&&(url.startsWith('https://')||url==='/dev-thumbnail.svg'))img.src=url;else img.hidden=true;img.onerror=()=>{img.hidden=true};return img}
 function studioFallbackPlan(s){return {paused:!s.active,per_batch:s.settings.publish_batch_size||1,interval_minutes:s.settings.publish_batch_interval_minutes||60,next_window_at:s.next_publish,timezone:'Europe/Berlin',items:s.jobs.map(j=>({id:j.id,title:j.result?.metadata?.title||j.clip.title,streamer:j.clip.broadcaster_name,thumbnail_url:j.clip.thumbnail_url,status:j.status,target_channel_id:j.target_channel_id||s.settings.channel_id,target_channel_title:j.target_channel_title||s.settings.channel_title,estimated_at:null,published_at:j.published,reason:j.error||''}))}}
 function studioAccountData(s){return s.studio?.accounts||{items:s.settings.channel_id?[{id:s.settings.channel_id,title:s.settings.channel_title,active:true,connected:s.youtube_connected}]:[],active_id:s.settings.channel_id,oauth_client_configured:s.youtube_client}}
+function studioStreamerName(login){return ({papaplatte:'Papaplatte',ohnepixel:'ohnePixel'})[login]||login}
+function studioStreamerBudget(cfg){return Object.entries(cfg?.streamer_daily_limits||{}).map(([login,limit])=>`${limit} ${studioStreamerName(login)}`).join(' + ')}
+function studioParseStreamerLimits(value,streamers){
+ if(!value.trim())return {};
+ const limits={};for(const entry of value.split(',')){const match=entry.trim().toLowerCase().match(/^([a-z0-9_]{3,25})\s*=\s*(\d{1,3})$/);if(!match||Number(match[2])<1||Number(match[2])>100)throw Error('Tagesanteile bitte als papaplatte=5, ohnepixel=5 eingeben. Erlaubt sind ganze Zahlen von 1 bis 100.');if(Object.hasOwn(limits,match[1]))throw Error('Jeden Streamer bei den Tagesanteilen nur einmal eintragen.');limits[match[1]]=Number(match[2])}
+ const names=new Set(streamers);if(names.size!==Object.keys(limits).length||Object.keys(limits).some(login=>!names.has(login)))throw Error('Tagesanteile müssen genau zu den ausgewählten Twitch-Kanälen passen. Passe beide Felder an oder leere die Tagesanteile.');
+ return limits;
+}
 function renderStudio(s){
  studioLatest=s;
  $('studio-date').textContent=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'numeric',month:'long'}).format(new Date());
@@ -33,11 +41,13 @@ function renderStudioPlan(s){
  const names=new Map((studioAccountData(s).items||[]).map(a=>[a.id,a.title]));
  for(const job of s.jobs){if(present.has(job.id)||!['published','uploaded_private','policy_blocked'].includes(job.status))continue;items.push({id:job.id,title:job.result?.metadata?.title||job.clip.title,streamer:job.clip.broadcaster_name,thumbnail_url:job.clip.thumbnail_url,status:job.status,target_channel_id:job.target_channel_id,target_channel_title:names.get(job.target_channel_id)||job.target_channel_id||'Ziel nicht erfasst',published_at:job.published,reason:job.error||''})}
  if(studioPlanFilter==='published')items.sort((a,b)=>(b.published_at||b.published||0)-(a.published_at||a.published||0));
+ if(studioPlanFilter==='upcoming'&&studioProfiles(s).some(p=>Object.keys(p.streamer_daily_limits||{}).length))items.sort((a,b)=>(a.estimated_at||Infinity)-(b.estimated_at||Infinity));
  $('plan-timezone').textContent=plan.timezone||'Europe/Berlin';
  const blocked=s.publish_stage||Object.keys(s.worker_errors||{}).join(', ');
  const next=plan.next_window_at||s.next_publish;
  $('plan-next').textContent=plan.paused?'Automatik pausiert':blocked?blocked:next&&next*1000>Date.now()?`Nächstes Fenster · ${studioDateTime(next)}`:'Nächstes Fenster · sobald Clips bereit sind';
  $('plan-explainer').textContent=plan.paused?'Deine Warteschlange bleibt gespeichert. Starte die Automatik, wenn es weitergehen soll.':s.studio?.profiles?'Aktivierte Kanäle veröffentlichen nach ihren eigenen Profilregeln · Uploads nacheinander':`Bis zu ${plan.per_batch||s.settings.publish_batch_size||1} Videos je ${plan.interval_minutes||s.settings.publish_batch_interval_minutes||60} Minuten · nacheinander hochgeladen`;
+ const split=studioStreamerBudget(s.settings);if(split)$('plan-explainer').textContent+=` · Tagesaufteilung dieses Profils: ${split}. Freie Plätze werden nicht auf den anderen Streamer übertragen.`;
  const statusGroups={upcoming:['queued','downloading','editing','ready','uploading'],published:['published','uploaded_private'],blocked:['failed','upload_unknown','policy_blocked']};
  const selected=items.filter(j=>statusGroups[studioPlanFilter].includes(j.status)).slice(0,12);
  const itemCount=items.filter(j=>statusGroups[studioPlanFilter].includes(j.status)).length;$('plan-count').textContent=`${itemCount} ${itemCount===1?'Video':'Videos'}`;
@@ -70,6 +80,12 @@ function studioScheduleControl(job){
  reset.onclick=()=>send(0);form.append(label,input,save,reset,msg);return form;
 }
 let profileLoadedChannel='',profileDirty=false,profileSaving=false,importFile=null,importBusy=false,studioSelectKey='';
+function ensureStudioQuotaField(){
+ if($('profile-streamer-limits'))return;
+ const box=studioNode('div'),label=studioNode('label','Tagesanteile pro Streamer · optional'),input=studioNode('input'),help=studioNode('p','Zum Beispiel papaplatte=5, ohnepixel=5. Für jeden ausgewählten Streamer einen Anteil eintragen. Leer bedeutet: nur das gemeinsame Tageslimit gilt.','form-hint');
+ input.id='profile-streamer-limits';input.type='text';input.placeholder='papaplatte=5, ohnepixel=5';input.autocomplete='off';input.spellcheck=false;input.setAttribute('aria-describedby','profile-streamer-limits-help');label.htmlFor=input.id;help.id='profile-streamer-limits-help';box.append(label,input,help);$('profile-streamers').insertAdjacentElement('afterend',box);
+}
+ensureStudioQuotaField();
 function studioProfiles(s){const profiles=s?.studio?.profiles;return Array.isArray(profiles)?profiles:profiles&&Array.isArray(profiles.items)?profiles.items:[]}
 function renderStudioProfiles(s){
  const accounts=studioAccountData(s).items||[], key=JSON.stringify(accounts.map(a=>[a.id,a.title]));
@@ -90,11 +106,14 @@ function renderStudioDailyLimit(){
  box.dataset.blocked=String(Boolean(daily.blocked));
  const reserved=Number(daily.reserved)||0,legacy=Number(daily.legacy_reserved)||0;
  const held=reserved?` ${reserved} ${reserved===1?'Platz vorsorglich belegt':'Plätze vorsorglich belegt'}${legacy?' · davon '+legacy+' ältere Uploads ohne belegten Zeitpunkt':''}.`:'';
- $('profile-daily-note').textContent=(daily.blocked?`${reserved?'Tagesbudget belegt':'Tageslimit erreicht'} · frühestens ${daily.reset_at?studioDateTime(daily.reset_at):'am nächsten Tag um 00:00'} Uhr (Berlin) weiter. Weitere Sperren und Paketabstände gelten weiterhin.`:`${daily.remaining} heute noch möglich. Neuer Kalendertag ab 00:00 Uhr (Berlin).`)+held+(reserved>legacy?' Laufende oder ungeklärte Uploads müssen zuerst abgeschlossen oder abgeglichen werden.':'');
+ const split=studioStreamerBudget(profile||studioLatest?.settings);
+ const sourceCounts=Object.entries(daily.streamers||{}).map(([login,item])=>`${studioStreamerName(login)}: ${item.published}/${item.limit} hochgeladen${item.reserved?' + '+item.reserved+' belegt':''}${item.blocked?' · Tageslimit belegt':''}`).join(' · ');
+ $('profile-daily-note').textContent=(daily.blocked?`${reserved?'Tagesbudget belegt':'Tageslimit erreicht'} · frühestens ${daily.reset_at?studioDateTime(daily.reset_at):'am nächsten Tag um 00:00'} Uhr (Berlin) weiter. Weitere Sperren und Paketabstände gelten weiterhin.`:`${daily.remaining} heute noch möglich. Neuer Kalendertag ab 00:00 Uhr (Berlin).`)+held+(reserved>legacy?' Laufende oder ungeklärte Uploads müssen zuerst abgeschlossen oder abgeglichen werden.':'')+(split?` Tagesaufteilung: ${split}.${sourceCounts?' '+sourceCounts+'.':''} Freie Plätze bleiben beim jeweiligen Streamer.`:'');
 }
 function loadStudioProfile(){
  if(!studioLatest)return;const channel=$('profile-channel').value,profile=studioProfiles(studioLatest).find(p=>p.channel_id===channel)||{};profileLoadedChannel=channel;profileDirty=false;
  $('profile-content').value=profile.content_type||'clips';$('profile-enabled').checked=Boolean(profile.enabled);$('profile-streamers').value=(profile.streamers||[]).join(', ');$('profile-lookback').value=profile.lookback_hours??168;$('profile-expand').checked=Boolean(profile.auto_expand_lookback);$('profile-max-days').value=(profile.max_lookback_hours??720)/24;$('profile-top').value=profile.top_per_streamer??10;$('profile-batch').value=profile.publish_batch_size??3;$('profile-gap').value=profile.publish_batch_interval_minutes??60;$('profile-daily-limit').value=profile.daily_publish_limit??10;$('profile-kids').checked=Boolean(profile.made_for_kids);updateProfileKind();renderStudioDailyLimit();
+ $('profile-streamer-limits').value=Object.entries(profile.streamer_daily_limits||{}).map(([login,limit])=>`${login}=${limit}`).join(', ');
 }
 function updateProfileKind(){const kind=$('profile-content').value;$('profile-twitch-fields').hidden=kind!=='clips';$('profile-kind-hint').textContent=kind==='clips'?'Dieses Profil sucht Twitch-Clips nach den Regeln unten.':kind==='kids'?'Für fertig importierte Kinder-Videos. Diese Vorlage erzeugt keine Videos. Die YouTube-Kennzeichnung ist vorausgewählt.':'Für fertig importierte Black-Stories-Videos. Diese Vorlage erzeugt keine Geschichten oder Videos.';updateProfileDiscovery()}
 function updateProfileDiscovery(){
@@ -113,7 +132,7 @@ $('profile-content').onchange=()=>{profileDirty=true;$('profile-kids').checked=$
 $('channel-profile-form').onsubmit=async e=>{
  e.preventDefault();if(profileSaving||!$('profile-channel').value)return;profileSaving=true;$('profile-save').disabled=true;$('profile-save').textContent='Wird gespeichert …';
  const data={channel_id:$('profile-channel').value,content_type:$('profile-content').value,enabled:$('profile-enabled').checked,streamers:$('profile-streamers').value.split(',').map(v=>v.trim().toLowerCase()).filter(Boolean),lookback_hours:Number($('profile-lookback').value),auto_expand_lookback:$('profile-expand').checked,max_lookback_hours:Math.round(Number($('profile-max-days').value)*24),top_per_streamer:Number($('profile-top').value),publish_batch_size:Number($('profile-batch').value),publish_batch_interval_minutes:Number($('profile-gap').value),daily_publish_limit:Number($('profile-daily-limit').value),made_for_kids:$('profile-kids').checked};
- try{await post('profiles/save',data);profileDirty=false;profileLoadedChannel='';await refresh();$('profile-feedback').textContent='Kanalprofil gespeichert. Änderungen gelten für diesen Kanal.'}catch(err){$('profile-feedback').textContent=err.message;show(err.message)}finally{profileSaving=false;$('profile-fields').disabled=false;$('profile-save').disabled=false;$('profile-save').textContent='Kanalprofil speichern'}
+ try{data.streamer_daily_limits=studioParseStreamerLimits($('profile-streamer-limits').value,data.streamers);await post('profiles/save',data);profileDirty=false;profileLoadedChannel='';await refresh();$('profile-feedback').textContent='Kanalprofil gespeichert. Änderungen gelten für diesen Kanal.'}catch(err){$('profile-feedback').textContent=err.message;show(err.message)}finally{profileSaving=false;$('profile-fields').disabled=false;$('profile-save').disabled=false;$('profile-save').textContent='Kanalprofil speichern'}
 };
 function updateImportNote(){const profile=studioProfiles(studioLatest).find(p=>p.channel_id===$('import-channel').value);$('import-publish-note').textContent=profile?.enabled&&studioLatest?.active?'Dieses Kanalprofil und die Automatik sind aktiv. Nach erfolgreicher Prüfung kann dein importiertes Video automatisch veröffentlicht werden.':'Der Import landet in der Warteschlange. Veröffentlicht wird erst, wenn dieses Kanalprofil und die Automatik aktiviert sind.'}
 function setImportFile(file){if(importBusy)return;importFile=null;if(!file)return;if(!/\.mp4$/i.test(file.name)){$('import-feedback').textContent='Bitte eine MP4-Datei wählen.';return}if(file.size>500*1024*1024){$('import-feedback').textContent='Die Datei ist größer als 500 MiB.';return}if(!file.size){$('import-feedback').textContent='Die ausgewählte Datei ist leer.';return}importFile=file;$('import-file-label').textContent=`${file.name} · ${(file.size/1024/1024).toFixed(1)} MiB`;$('import-feedback').textContent='';if(!$('import-title-input').value)$('import-title-input').value=file.name.replace(/\.mp4$/i,'').slice(0,100)}

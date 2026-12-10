@@ -1,12 +1,12 @@
 # ClipMac – Arbeitsaufträge für die Weiterentwicklung
 
-Stand: 07.12.2026 (CM-018 ergänzt; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
+Stand: 10.12.2026 (CM-019 ergänzt; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
 
 ## Verbindliche Entscheidungen
 
 - Nur lokale KI-Inferenz; keine kostenpflichtigen KI-APIs. Gegenwärtig keine eigene Trainingspipeline.
 - Mac-Pfad: neue Rankings zunächst nur zum Vergleich. Ausnahme CM-012: eigenständiger Windows-Live-Pfad mit automatischer Veröffentlichung geeigneter Highlights, ausdrücklich beauftragt am 20.11.2026.
-- Aktueller Mac-Auftrag (06.12.2026): nur Papaplatte, höchstens **zehn Veröffentlichungen pro Kalendertag in Europe/Berlin**, innerhalb dieses Budgets weiterhin höchstens drei pro Stunde. Suche zunächst sieben Stunden und bei leerer Warteschlange schrittweise bis höchstens 30 Tage erweitern; höchstens zehn neue geeignete Clips je Suche nach Twitch-Aufrufen. Suchmenge und Tagesbudget getrennt behandeln. Keine Telegram-Freigabe; Kids bleibt deaktiviert. Das frühere GTA-6-Profil ist historisch. Windows-CM-012 besitzt eigene Recorder, Daten und Uploadqueue; keine geräteübergreifende Koordination.
+- Aktueller Mac-Auftrag (10.12.2026): Papaplatte und ohnePixel je fünf, höchstens **zehn Veröffentlichungen pro Kalendertag in Europe/Berlin**, innerhalb dieses Budgets weiterhin höchstens drei pro Stunde. Suche zunächst sieben Stunden und bei leerer Warteschlange schrittweise bis höchstens 30 Tage erweitern; höchstens zehn neue geeignete Clips je Suche nach Twitch-Aufrufen. Suchmenge und Tagesbudget getrennt behandeln. Keine Telegram-Freigabe; Kids bleibt deaktiviert. Das frühere GTA-6-Profil ist historisch. Windows-CM-012 besitzt eigene Recorder, Daten und Uploadqueue; keine geräteübergreifende Koordination.
 - Gestaltungsauftrag vom 07.12.2026: gewählte Vorschau C als Stil für neue Render integrieren, siehe CM-018. Bestehende fertige/veröffentlichte Fassungen behalten; Tages- und Stundenlimit unverändert.
 - Subjektives Feedback, technische Defekte, Modellvorschläge und Plattform-Performance getrennt speichern und anzeigen.
 - Keine Behauptung „Shadowban“, „viral“ oder „besserer Schnitt“ allein aus niedrigen/hohen Views.
@@ -39,8 +39,11 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 | CM-016 | P0 | Leere Clipauswahl beheben und Suchzeitraum automatisch erweitern | M | CM-015 | Zur Prüfung |
 | CM-017 | P0 | Höchstens zehn Veröffentlichungen pro Berliner Kalendertag | M | CM-015, CM-016 | Zur Prüfung |
 | CM-018 | P1 | Stil C: bewegte Einzelwort-Untertitel und sparsame Kameraimpulse | M | CM-017 | Zur Prüfung |
+| CM-019 | P1 | Papaplatte/ohnePixel 5+5, getrennte Suche und passende Sprachen | M | CM-018 | Zur Prüfung |
 
-**Aktueller Auftrag vom 07.12.2026: CM-018. Übergabe: [CODEX.md](CODEX.md), Details: [docs/KINETIC-STYLE.md](docs/KINETIC-STYLE.md). Vorschau C vom Nutzer gewählt; 251 Tests mit acht Umgebungsskips bestanden, lokal am 07.12.2026 bereitgestellt und gerendert; Review/Merge offen. CM-017 bleibt bereitgestellt und begrenzt weitere Uploads. Der spätere Anmelde- und Uploadnachweis vom 07.12.2026 steht in CODEX.md; keine dauerhafte Verbindung daraus ableiten.**
+**Aktueller Auftrag vom 10.12.2026: CM-019, fünf Papaplatte und fünf ohnePixel bei unverändert zehn gesamt, keine Bezahlkampagnen.**
+
+**Vorheriger Auftrag vom 07.12.2026: CM-018. Übergabe: [CODEX.md](CODEX.md), Details: [docs/KINETIC-STYLE.md](docs/KINETIC-STYLE.md). Vorschau C vom Nutzer gewählt; 251 Tests mit acht Umgebungsskips bestanden, lokal am 07.12.2026 bereitgestellt und gerendert; Review/Merge offen. CM-017 bleibt bereitgestellt und begrenzt weitere Uploads. Der spätere Anmelde- und Uploadnachweis vom 07.12.2026 steht in CODEX.md; keine dauerhafte Verbindung daraus ableiten.**
 
 **Historische Priorität des Betreibers vom 20.11.2026: CM-012 (siehe unten), nach Korrektur des offenen PR #1. CM-001 bleibt im Backlog.**
 

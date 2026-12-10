@@ -15,6 +15,8 @@ def build_plan(state, account_state, now=None):
     next_at = max(now, state.get('next_publish') or now, state.get('upload_blocked_until') or 0)
     daily = state.get('daily_publish') or {}
     daily_limit = daily.get('limit')
+    streamer_limits = cfg.get('streamer_daily_limits') or {}
+    streamer_daily = daily.get('streamers') or {}
     reserved = daily.get('reserved', 0)
     ongoing_reserved = max(0, reserved - daily.get('legacy_reserved', 0))
     if daily.get('blocked') and ongoing_reserved < (daily_limit or 1):
@@ -25,16 +27,25 @@ def build_plan(state, account_state, now=None):
     jobs = [j for j in state['jobs'] if j['status'] in {'queued','downloading','editing','ready','uploading','upload_unknown','failed'}]
     jobs.sort(key=lambda j: (sealed.get(j['id'], 10000), -j['clip'].get('view_count',0),j['created']))
     used = sum(i['status'] in {'published','uploaded_private'} for i in batch.get('items', [])) if next_at <= now + 1 else 0
+    hourly = daily.get('hourly') or {}
+    if hourly.get('start_at', 0) <= next_at < hourly.get('reset_at', 0):
+        # A previous pack or a removed gallery job can already have used slots
+        # in this window. The persistent ledger is the authoritative count.
+        used = hourly.get('published', 0) + hourly.get('reserved', 0)
     capacity = max(0, per_batch - used)
     anchor = cfg.get('publish_batch_anchor', 0)
     following = (anchor + (int((next_at-anchor)//gap)+1)*gap) if anchor and anchor <= next_at else (next_at+gap)
     slot_anchor = anchor or next_at
     window_counts = {int((next_at-slot_anchor)//gap): used}
     day_counts = {day_window(now)[2]: daily.get('published', 0) + reserved}
+    source_counts = {day_window(now)[2]: {
+        login: values.get('used', values.get('published', 0) + values.get('reserved', 0))
+        for login, values in streamer_daily.items()}}
     last_estimate = next_at
     rows, ready_index = [], 0
     for job in jobs[:100]:
         target = job.get('target_channel_id') or active
+        login = str(job['clip'].get('streamer_login') or '').strip().lower()
         reason, estimate = '', None
         if target != active:
             reason = 'Wartet auf Aktivierung des zugeordneten Kanals'
@@ -60,6 +71,8 @@ def build_plan(state, account_state, now=None):
             reason = 'Uploadreservierungen müssen zuerst abgeschlossen oder abgeglichen werden'
         elif not active:
             reason = 'Zuerst einen YouTube-Kanal verbinden'
+        elif streamer_limits and login not in streamer_limits:
+            reason = 'Für diese Quelle ist kein Tagesbudget konfiguriert'
         elif rejection_reason(job['clip'],cfg):
             reason = rejection_reason(job['clip'],cfg)
         elif job['status'] != 'ready':
@@ -67,28 +80,42 @@ def build_plan(state, account_state, now=None):
         elif not (job['clip'].get('source_kind') == 'manual_import' and job['result'].get('imported_final') is True) and facecam_reason(job['result'].get('render'),cfg):
             reason = 'Facecam-Prüfung erforderlich'
         else:
-            estimate = next_at if ready_index < capacity else following + ((ready_index-capacity) // per_batch)*gap
-            estimate = max(estimate, job.get('not_before') or 0, last_estimate)
+            # Each source can use the current window independently. An exhausted
+            # source must not push another source's free slots into tomorrow.
+            if streamer_limits:
+                estimate = max(next_at, job.get('not_before') or 0)
+            else:
+                estimate = next_at if ready_index < capacity else following + ((ready_index-capacity) // per_batch)*gap
+                estimate = max(estimate, job.get('not_before') or 0, last_estimate)
             daily_delayed = bool(daily.get('blocked'))
-            if daily_limit:
+            source_delayed = False
+            if daily_limit or streamer_limits:
                 # Simulate both the daily budget and pack capacity after midnight.
                 # A deferred clip must not pull the following pack back into today.
                 while True:
                     _, reset_at, day = day_window(estimate)
-                    if day_counts.get(day, ongoing_reserved) >= daily_limit:
+                    if daily_limit and day_counts.get(day, ongoing_reserved) >= daily_limit:
                         estimate = reset_at
                         daily_delayed = True
+                        continue
+                    if streamer_limits and source_counts.get(day, {}).get(login, 0) >= streamer_limits[login]:
+                        estimate = reset_at
+                        source_delayed = True
                         continue
                     window = int((estimate-slot_anchor)//gap)
                     if window_counts.get(window, 0) >= per_batch:
                         estimate = slot_anchor + (window+1)*gap
                         continue
                     day_counts[day] = day_counts.get(day, ongoing_reserved) + 1
+                    if streamer_limits:
+                        counts = source_counts.setdefault(day, {})
+                        counts[login] = counts.get(login, 0) + 1
                     window_counts[window] = window_counts.get(window, 0) + 1
                     break
             last_estimate = estimate
             ready_index += 1
-            reason = ('Tageslimit berücksichtigt · ' if daily_delayed else 'Voraussichtlich · ') + 'abhängig von Verbindung, Prüfung und Uploaddauer'
+            prefix = 'Streamer-Tageslimit berücksichtigt · ' if source_delayed else 'Tageslimit berücksichtigt · ' if daily_delayed else 'Voraussichtlich · '
+            reason = prefix + 'abhängig von Verbindung, Prüfung und Uploaddauer'
         rows.append({'id':job['id'],'title':job['result'].get('metadata',{}).get('title') or job['clip'].get('title') or job['id'],
                      'streamer':job['clip'].get('broadcaster_name',''), 'thumbnail_url':job['clip'].get('thumbnail_url',''),
                      'status':job['status'],'target_channel_id':target,'target_channel_title':titles.get(target,cfg.get('channel_title') if target==active else target),
