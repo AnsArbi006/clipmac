@@ -8,6 +8,8 @@ Lokale Twitch-zu-Shorts-Pipeline für macOS: Clips auswählen, Stille kürzen, H
 
 ## ClipMac Studio
 
+CM-023 ergänzt eine schreibgeschützte Handyansicht mit Veröffentlichungsstand, Tagesbudget, Warteschlange und Videozahlen. Ein separater, E-Mail-geschützter Tunnel vermeidet eine VPN-App am Handy. Die erste Adresse ist temporär; der Mac muss erreichbar bleiben. [Einrichtung und Grenzen](docs/MOBILE-ACCESS.md).
+
 CM-022 richtet die Analyseansicht an der Struktur von YouTube Studio aus: helle Oberfläche, große Kennzahlen-/Verlaufsfläche und Top-Videos. Tagesverläufe benötigen passende Analytics-Berichte; fehlende Werte bleiben sichtbar. [Aufbau und Grenzen](docs/STUDIO-ANALYTICS-LAYOUT.md).
 
 CM-021 ergänzt ein Performance-Dashboard und Streamer-Profile: aktuelle Kanal- und Videozahlen, Quellenvergleich und optionale YouTube-Analytics-Zeiträume mit direkt zuordenbaren Abos. Warteschlange und Verarbeitung liegen im separaten Betriebsbereich. [Datendefinitionen und Grenzen](docs/PERFORMANCE-DASHBOARD.md).

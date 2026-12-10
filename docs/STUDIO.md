@@ -1,5 +1,7 @@
 # ClipMac Studio: Konten und Veröffentlichungsübersicht
 
+CM-023: Über „Handy-Zugang öffnen“ in der Desktop-Seitenleiste lässt sich die aktuelle geschützte Mobiladresse öffnen. Dort sind Status und Videozahlen ausschließlich lesend verfügbar. [Betrieb und Grenzen](MOBILE-ACCESS.md).
+
 CM-022 ergänzt die [Studio-Analyseansicht](STUDIO-ANALYTICS-LAYOUT.md). Automatik starten/pausieren ist unter „Betrieb“ erreichbar; der Statuslink im Kopf führt dorthin.
 
 CM-021 setzt Reichweite und Streamer-Vergleiche vor die Betriebsansicht. [Performance-Dashboard: Datendefinitionen, Analytics-Zugang und Abnahme](PERFORMANCE-DASHBOARD.md).

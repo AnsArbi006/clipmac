@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="referrer" content="no-referrer">
+  <title>ClipMac · Mobile Studio</title>
+  <link rel="stylesheet" href="/mobile.css">
+  <script src="/mobile.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">Zum Inhalt</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="ClipMac Mobile Studio">
+        <span class="brand-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="5" fill="currentColor"/><path d="m10 8 6 4-6 4V8Z" fill="#fff"/></svg></span>
+        <span>ClipMac<small>Mobile Studio</small></span>
+      </a>
+      <span class="readonly-label">Nur ansehen</span>
+    </div>
+  </header>
+  <main id="content">
+    <section class="page-heading" aria-labelledby="page-title">
+      <div><p class="eyebrow">DEIN STUDIO UNTERWEGS</p><h1 id="page-title">Alles im Blick.</h1></div>
+      <button id="refresh" type="button">Aktualisieren</button>
+    </section>
+    <div class="connection-row" role="status" aria-live="polite">
+      <span id="connection" class="connection" data-state="loading">Wird verbunden …</span>
+      <span id="last-fetch">Noch kein Abruf</span>
+      <span id="source-time">Mac-Stand noch unbekannt</span>
+    </div>
+    <p id="connection-error" class="notice notice-error" role="alert" hidden></p>
+    <section class="filters" aria-label="Ansicht filtern">
+      <div class="field"><label for="channel-filter">YouTube-Kanal</label><select id="channel-filter"><option value="">Alle Kanäle</option></select></div>
+      <div class="field"><label for="streamer-filter">Quelle</label><select id="streamer-filter"><option value="">Alle Quellen</option></select></div>
+    </section>
+    <section class="status-grid" aria-label="Betriebsstatus">
+      <article class="card status-card"><span class="label">Automatik auf dem Mac</span><strong id="run-state">—</strong><p id="run-note">Der Status wird geladen.</p></article>
+      <article class="card status-card"><span class="label" id="budget-label">Tageslimit</span><strong id="budget-value">—</strong><progress id="budget-progress" max="1" value="0" aria-label="Belegte Tagesplätze"></progress><p id="budget-note">Noch keine Daten vorhanden.</p></article>
+      <article class="card status-card"><span class="label">Nächster Upload · geschätzt</span><strong id="next-slot">—</strong><p id="next-note">Termine hängen vom laufenden Mac und geeigneten Clips ab.</p></article>
+    </section>
+    <section class="performance-grid" aria-label="YouTube-Aufrufe">
+      <article class="metric-card"><span class="label">Kanalaufrufe gesamt</span><strong id="channel-views">—</strong><p id="channel-views-note">Seit Kanalstart. Enthält auch Videos außerhalb von ClipMac.</p></article>
+      <article class="metric-card"><span class="label" id="clip-views-label">Erfasste Clip-Aufrufe</span><strong id="clip-views">—</strong><p id="clip-views-note">Gesamtzähler der bekannten Videos in deiner Auswahl.</p></article>
+    </section>
+    <div id="notices" class="notices" aria-label="Betriebshinweise"></div>
+    <div class="content-grid">
+      <section class="published-section" aria-labelledby="published-title">
+        <div class="section-heading"><div><h2 id="published-title">Zuletzt hochgeladen</h2><p id="published-summary">Wird geladen …</p></div></div>
+        <div id="published-list" class="video-grid" aria-busy="true"><p class="empty">Deine Videos werden geladen.</p></div>
+        <button id="more-videos" type="button" class="more-button" hidden>Weitere Videos anzeigen</button>
+      </section>
+      <section class="queue-section card" aria-labelledby="queue-title">
+        <div class="section-heading"><div><h2 id="queue-title">Als Nächstes</h2><p id="queue-summary">Geplante Clips</p></div></div>
+        <p class="queue-note">Zeiten sind Schätzungen, keine festen Veröffentlichungstermine.</p>
+        <ol id="queue-list" class="queue-list" aria-busy="true"><li class="empty">Warteschlange wird geladen.</li></ol>
+        <button id="more-queue" type="button" class="more-button" hidden>Weitere geplante Clips</button>
+      </section>
+    </div>
+    <footer><p>Diese Ansicht zeigt den Stand deines Macs. Hochladen, Konten und Einstellungen bleiben im lokalen Studio.</p><span id="footer-time">Automatische Aktualisierung alle 20 Sekunden, solange die Seite sichtbar ist.</span></footer>
+  </main>
+</body>
+</html>
