@@ -43,8 +43,9 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 | CM-020 | P1 | Studio komplett neu ordnen: Navigation, Übersicht, Queue und Videobibliothek | L | CM-019 | Zur Prüfung |
 | CM-021 | P1 | Performance-Dashboard und Streamer-Profile | L | CM-020 | Zur Prüfung |
 | CM-022 | P1 | Studio-Optik und Analytics-Aufbau | M | CM-021 | Zur Prüfung |
+| CM-023 | P1 | Geschützte Handyansicht und Veröffentlichungsstand | M | CM-022 | Zur Prüfung |
 
-**Aktueller Auftrag vom 10.12.2026: CM-022, Gestaltung und Statistikansicht ähnlich YouTube Studio, auf CM-020/CM-021 aufgebaut.**
+**Aktueller Auftrag vom 10.12.2026: CM-023, Veröffentlichungsstand prüfen und geschützten Handy-Zugang ohne VPN ergänzen.**
 
 CM-020: getrennte Ansichten, kanalbezogene Tagesbudgets und konkrete Wartegründe, große Videovorschauen, verständliche Filter, fokuserhaltende Bedienung und Desktop-/Mobilprüfung. Bestehende Konten-, Import-, Feedback-, TikTok- und Telegramfunktionen erhalten. Keine geänderten Uploadlimits, keine neue KI-Pipeline, keine produktiven Testaktionen. Details: [Studio-Rework](docs/STUDIO-REWORK.md).
 
@@ -337,3 +338,14 @@ CM-021-Abnahme: 363 Tests, acht bestehende Skips, reale Basisstatistiken erfolgr
 **Grenzen:** Tageswerte nur aus echten Analytics-Berichten; kein erfundener Streamerverlauf, keine fiktiven Echtzeitwerte oder Vorperiodenänderungen. Die manuelle Google-2FA-Einrichtung aus CM-021 bleibt separat offen. [Umsetzung und Abnahme](docs/STUDIO-ANALYTICS-LAYOUT.md).
 
 CM-022-Abnahme: 373 Tests, acht bestehende Skips; JavaScript-/Diff-Prüfung sauber. Frontend am 10.12.2026 um 06:07 Berlin ohne Neustart bereitgestellt, HTTP-Auslieferung und unveränderter Betriebszustand bestätigt. Neue visuelle Browserabnahme und produktive Analytics-Tagesberichte bleiben offen.
+
+
+## CM-023 – Geschützte Handyansicht
+
+**Status:** Zur Prüfung, lokal bereitgestellt. Branch `task/CM-023-mobile-observer`, auf CM-022 / PR #14 aufgebaut.
+
+**Auftrag:** Aktuellen Veröffentlichungsstand prüfen, ausdrücklich beauftragte Automatik wieder aktivieren und ClipMac vom Handy lesend zugänglich machen. Status, Budget, nächste Schätzung, Video-Vorschauen und Aufrufstände mit Quellen-/Kanalfilter.
+
+**Grenzen:** Keine allgemeine Fernverwaltung, keine neue Uploadpipeline. Hauptserver bleibt lokal; ein separater Observer übergibt nur ausgewählte Felder über einen E-Mail-geschützten Cloudflare-Tunnel. Keine Konto-/OAuth-/Datei-/Pairingrouten. Erste Adresse ist temporär; eine feste Domain ist nicht eingerichtet. [Vertrag und Abnahme](docs/MOBILE-ACCESS.md).
+
+CM-023-Abnahme: 408 Tests, acht bestehende Skips; GET-/Host-/Schreibsperren, feste Assets, reduzierte echte Statusdaten und externe E-Mail-Anmeldesperre geprüft. Hauptserver und Konten-/Quittungsdaten erhalten. Erfolgreicher Login am Handy, aktuelle visuelle Browserabnahme und dauerhaft feste Domain bleiben offen.

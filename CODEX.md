@@ -14,7 +14,7 @@ Stand: 10.12.2026. Diese Datei beschreibt Arbeitsorte, Entscheidungen und offene
 | Bereich | Ort / Bedeutung |
 | --- | --- |
 | Quellcode | [AnsArbi006/clipmac](https://github.com/AnsArbi006/clipmac) |
-| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-022-studio-analytics-layout` |
+| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-023-mobile-observer` |
 | Lokale Produktion | `~/Library/Application Support/ClipMac` |
 | Historischer Projektordner | `~/Documents/Codex/2026-11-17/frage-gibt-also-ich-hab-geh`; Wiederherstellungsquelle, kein zweiter Runtime-Start |
 | Lokales Dashboard | `http://127.0.0.1:8768` |
@@ -32,7 +32,15 @@ GitHub verwaltet den Quellcode. Google verbindet den YouTube-Zielkanal. Ein GitH
 
 Diese Angaben sind ein Entscheidungsschnappschuss, keine Bestätigung des aktuellen Laufzustands. Bei Widerspruch gilt die neuere ausdrückliche Nutzeranweisung.
 
-## Aktueller Auftrag CM-022
+## Aktueller Auftrag CM-023
+
+Status: Zur Prüfung, lokal bereitgestellt. Branch `task/CM-023-mobile-observer`, auf CM-022 aufgebaut. Betreiber möchte den Veröffentlichungsstand und Zugriff vom Handy. Separate lesende Mobilansicht, Loopback-Observer und geschützter Cloudflare-Tunnel mit E-Mail-Einmalcode; kein VPN am Handy. [Sicherheitsvertrag und Betrieb](docs/MOBILE-ACCESS.md).
+
+CM-023 um 21:05 Berlin ohne Neustart des Hauptservers bereitgestellt. 408 Tests (acht bestehende Skips), HTTP-Sperren und externe Cloudflare-Anmeldesperre geprüft. Observer und geschützter Tunnel laufen als getrennte Benutzer-LaunchAgents; die Adresse kann nach Tunnelneustart wechseln. Der Link im lokalen Desktop-Studio führt zur jeweils gespeicherten Adresse. Eine erfolgreiche E-Mail-Anmeldung auf dem echten Handy und visuelle Browserabnahme stehen noch aus; die Google-Übergabe bleibt unberührt.
+
+Publishing am 10.12.2026 geprüft: zehn bestätigte heutige Veröffentlichungen, letzte um 03:00 Berlin. Die Automatik war nach einer abgebrochenen Upload-Kontoanmeldung seit 13:12 pausiert und wurde auf aktuellen Betreiberauftrag wieder gestartet. Das Tageslimit bleibt zehn; neues Budget frühestens 11.12. um 00:00 Berlin. Keine Zusatzveröffentlichung oder Budgetrücksetzung durch den Handy-Zugang.
+
+## Vorheriger Auftrag CM-022
 
 Status: Zur Prüfung, lokal bereitgestellt. [Draft-PR #14](https://github.com/AnsArbi006/clipmac/pull/14). Branch `task/CM-022-studio-analytics-layout`, auf CM-021 aufgebaut. Der Betreiber möchte sowohl Optik als auch Statistikansicht ähnlich YouTube Studio. Reine Frontendarbeit: helles Studio, große Kennzahlen-/Verlaufsfläche, Top-Videos und kompakte Kanalübersicht. Keine neuen Google-Rechte oder Produktionsregeln. [Datengrenzen und Abnahme](docs/STUDIO-ANALYTICS-LAYOUT.md).
 

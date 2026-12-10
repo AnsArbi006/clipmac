@@ -169,6 +169,8 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 20px; }
 .sidebar-bottom p { margin: 8px 0 18px; color: var(--sidebar-muted); font-size: 12px; line-height: 1.65; }
 .sidebar-bottom button { width: 100%; background: transparent; border-color: var(--line-strong); color: var(--sidebar-text); }
 .sidebar-bottom button:not(:disabled):hover { background: var(--surface-soft); color: var(--text); }
+.sidebar-mobile-link { display: flex; align-items: center; min-height: 44px; margin-top: 8px; color: var(--accent); font-size: 12px; text-decoration: none; }
+.sidebar-mobile-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .sidebar-local { margin-top: 18px; color: var(--sidebar-text); font-size: 12px; line-height: 1.6; }
 .sidebar-version { color: var(--muted); font-size: 10px; letter-spacing: 1.1px; }
 .local-dot, .local i { display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: #24854b; }
