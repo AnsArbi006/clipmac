@@ -34,7 +34,7 @@ Diese Angaben sind ein Entscheidungsschnappschuss, keine Bestätigung des aktuel
 
 ## Aktueller Auftrag CM-023
 
-Status: Zur Prüfung, lokal bereitgestellt. Branch `task/CM-023-mobile-observer`, auf CM-022 aufgebaut. Betreiber möchte den Veröffentlichungsstand und Zugriff vom Handy. Separate lesende Mobilansicht, Loopback-Observer und geschützter Cloudflare-Tunnel mit E-Mail-Einmalcode; kein VPN am Handy. [Sicherheitsvertrag und Betrieb](docs/MOBILE-ACCESS.md).
+Status: Zur Prüfung, lokal bereitgestellt. [Draft-PR #15](https://github.com/AnsArbi006/clipmac/pull/15). Branch `task/CM-023-mobile-observer`, auf CM-022 aufgebaut. Betreiber möchte den Veröffentlichungsstand und Zugriff vom Handy. Separate lesende Mobilansicht, Loopback-Observer und geschützter Cloudflare-Tunnel mit E-Mail-Einmalcode; kein VPN am Handy. [Sicherheitsvertrag und Betrieb](docs/MOBILE-ACCESS.md).
 
 CM-023 um 21:05 Berlin ohne Neustart des Hauptservers bereitgestellt. 408 Tests (acht bestehende Skips), HTTP-Sperren und externe Cloudflare-Anmeldesperre geprüft. Observer und geschützter Tunnel laufen als getrennte Benutzer-LaunchAgents; die Adresse kann nach Tunnelneustart wechseln. Der Link im lokalen Desktop-Studio führt zur jeweils gespeicherten Adresse. Eine erfolgreiche E-Mail-Anmeldung auf dem echten Handy und visuelle Browserabnahme stehen noch aus; die Google-Übergabe bleibt unberührt.
 

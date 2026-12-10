@@ -342,7 +342,7 @@ CM-022-Abnahme: 373 Tests, acht bestehende Skips; JavaScript-/Diff-Prüfung saub
 
 ## CM-023 – Geschützte Handyansicht
 
-**Status:** Zur Prüfung, lokal bereitgestellt. Branch `task/CM-023-mobile-observer`, auf CM-022 / PR #14 aufgebaut.
+**Status:** Zur Prüfung, lokal bereitgestellt. [Draft-PR #15](https://github.com/AnsArbi006/clipmac/pull/15). Branch `task/CM-023-mobile-observer`, auf CM-022 / PR #14 aufgebaut.
 
 **Auftrag:** Aktuellen Veröffentlichungsstand prüfen, ausdrücklich beauftragte Automatik wieder aktivieren und ClipMac vom Handy lesend zugänglich machen. Status, Budget, nächste Schätzung, Video-Vorschauen und Aufrufstände mit Quellen-/Kanalfilter.
 
