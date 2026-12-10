@@ -315,7 +315,7 @@ Die Grenze gilt ausschließlich für YouTube-Uploads dieser ClipMac-Installation
 
 ## CM-021 – Performance-Dashboard und Streamer-Profile
 
-**Status:** Zur Prüfung, lokal bereitgestellt. Branch `task/CM-021-performance-dashboard`, auf CM-020 aufgebaut.
+**Status:** Zur Prüfung, lokal bereitgestellt. [Draft-PR #13](https://github.com/AnsArbi006/clipmac/pull/13). Branch `task/CM-021-performance-dashboard`, auf CM-020 aufgebaut.
 
 **Auftrag:** Hauptdashboard mit Gesamt-/Videoaufrufen und Kanal-/Streamerfiltern. Eigene Streamer-Ansicht mit Profil, allen lokalen Videos und Performance einschließlich direkt zuordenbarer gewonnener Abos. Warteschlange und Verarbeitung in getrennte Arbeitsbereiche verschieben.
 

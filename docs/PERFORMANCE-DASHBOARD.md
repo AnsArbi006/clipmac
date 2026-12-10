@@ -84,3 +84,5 @@ Live-Nachweise und exakte Testergebnisse werden nach der Abnahme unten ergänzt.
 - Der Tagesverlauf aus `reports.daily` wird bereits abgefragt und gecacht, aber nicht als Zeitreihen-Grafik dargestellt. Die Oberfläche zeigt Zeitraum-Summen und den Streamer-Vergleich. Keine vollständige Kopie von YouTube Studio behaupten.
 
 Die abschließende Prüfung fand fehlende lokale Renderdateien bei historischen Jobs. Insights prüft deshalb den tatsächlichen erwarteten Dateipfad, bevor ein Playbutton erscheint. Verfügbare YouTube-Links bleiben erhalten; keine Dateien wurden nachgeladen und keine Jobs zurückgesetzt. Der Nachtrag wurde ebenfalls kontrolliert bei pausierten Workern übernommen und der vorherige Automatikzustand wiederhergestellt.
+
+Die Google-SDKs und ihre transitiven Abhängigkeiten sind zusätzlich im Entwicklungs-Lockfile fixiert. Damit sind die neuen isolierten OAuth-Adaptertests auch in einer frischen CI-Umgebung ausführbar; Browserfreigaben und API-Aufrufe bleiben gemockt.

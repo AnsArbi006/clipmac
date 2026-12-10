@@ -34,7 +34,7 @@ Diese Angaben sind ein Entscheidungsschnappschuss, keine Bestätigung des aktuel
 
 ## Aktueller Auftrag CM-021
 
-Status: Zur Prüfung, Branch `task/CM-021-performance-dashboard`, auf CM-020 aufgebaut. Performance ist die Startseite; historische Streamer erhalten Profile mit Videobestand, Aufrufen und optionalen Analytics-Daten. Betrieb/Warteschlange bleiben getrennt. Ein privater Cache aktualisiert bekannte Videos auch nach den bisherigen 1-/2-/24h-Checkpoints weiter. Faktenvertrag und Abnahme: [PERFORMANCE-DASHBOARD.md](docs/PERFORMANCE-DASHBOARD.md).
+Status: Zur Prüfung, [Draft-PR #13](https://github.com/AnsArbi006/clipmac/pull/13), Branch `task/CM-021-performance-dashboard`, auf CM-020 aufgebaut. Performance ist die Startseite; historische Streamer erhalten Profile mit Videobestand, Aufrufen und optionalen Analytics-Daten. Betrieb/Warteschlange bleiben getrennt. Ein privater Cache aktualisiert bekannte Videos auch nach den bisherigen 1-/2-/24h-Checkpoints weiter. Faktenvertrag und Abnahme: [PERFORMANCE-DASHBOARD.md](docs/PERFORMANCE-DASHBOARD.md).
 
 Kanalgesamtwerte, Summe bekannter Videos und echte Analytics-Zeiträume nicht vermischen. Der aktuelle Videozahlenmodus filtert Veröffentlichungskohorten; Abos werden nur als direkt über Videos gewonnene Abos aus Analytics ausgewiesen. Fehlende Messwerte bleiben fehlend. Keine Modelle werden trainiert. Analytics nutzt eine zusätzliche ausdrücklich beauftragte Lesefreigabe in separaten Tokendateien; Uploadkonten, 5+5, Tageslimit und Zielbindungen bleiben erhalten.
 
