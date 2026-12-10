@@ -132,6 +132,8 @@ class Engine:
         if not isinstance(limit, int) or not 1 <= limit <= 20:
             raise ValueError("Pro Kanal sind 1–20 Top-Clips möglich.")
         if adaptive_search_enabled(cfg):
+            if cfg.get('streamer_daily_limits'):
+                return self._discover_balanced(cfg, limit, explicit)
             return self._discover_adaptive(cfg, limit, explicit)
         creds = secrets()
         client = TwitchApiClient(creds["client_id"], creds["client_secret"])
@@ -182,7 +184,25 @@ class Engine:
         statuses = {"queued", "downloading", "editing", "ready", "uploading", "upload_unknown"}
         owner = cfg.get("channel_id", "")
         return [j for j in self.store.rows() if j["status"] in statuses
-                and (j.get("target_channel_id") or "") in ("", owner)]
+                and (j.get("target_channel_id") or "") in ("", owner)
+                and (not cfg.get('streamer_daily_limits')
+                     or j['clip'].get('streamer_login', '').lower() in cfg['streamers'])]
+
+    def _discover_balanced(self, cfg, limit, explicit):
+        """An existing queue for one source must not starve the other source."""
+        result = {'added': 0, 'reason': 'balanced', 'channels': {}, 'sources': {}}
+        for login in cfg['streamers']:
+            if not self.active.is_set():
+                break
+            source_cfg = {**cfg, 'streamers': [login], 'selection_scope': 'per_streamer'}
+            quota = cfg['streamer_daily_limits'].get(login, 0)
+            if quota <= 0:
+                continue
+            source = self._discover_adaptive(source_cfg, min(limit, quota), explicit)
+            result['added'] += source['added']
+            result['channels'].update(source.get('channels', {}))
+            result['sources'][login] = source
+        return result
 
     def _discover_adaptive(self, cfg, limit, explicit):
         from twitch_api import TwitchApiClient
@@ -334,6 +354,16 @@ class Engine:
             return
         self.hold_ineligible(cfg)
         jobs = [j for j in self.store.rows("queued") if (j.get("target_channel_id") or "") in ("", owner)]
+        if cfg.get('streamer_daily_limits') and jobs:
+            from .daily_limit import streamer_priority
+            daily = self.store.daily_publish_status(cfg)
+            ready = [j for j in self.store.rows('ready')
+                     if (j.get('target_channel_id') or '') in ('', owner)]
+            # Prepare the source with fewer completed uploads/ready renders first.
+            jobs.sort(key=lambda j: (
+                daily.get('streamers', {}).get(j['clip'].get('streamer_login', ''), {}).get('blocked', False),
+                sum(r['clip'].get('streamer_login') == j['clip'].get('streamer_login') for r in ready),
+                streamer_priority(daily, j['clip'].get('streamer_login', ''))))
         if jobs:
             self.process_one(jobs[0], cfg)
         else:

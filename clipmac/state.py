@@ -21,6 +21,7 @@ DEFAULTS = {
     "publish_batch_size": 1,
     "publish_batch_interval_minutes": 60,
     "daily_publish_limit": 10,
+    "streamer_daily_limits": {},
     "language": "de",
     "whisper_model": "small",
     "ollama_model": "qwen2.5:3b",
@@ -60,7 +61,7 @@ def settings():
 
 def save_settings(changes):
     result = settings()
-    permitted = {"streamers", "top_per_streamer", "publish_interval_minutes", "facecam", "facecam_share", "publish_enabled", "selection_scope", "publish_batch_size", "publish_batch_interval_minutes", "daily_publish_limit"}
+    permitted = {"streamers", "top_per_streamer", "publish_interval_minutes", "facecam", "facecam_share", "publish_enabled", "selection_scope", "publish_batch_size", "publish_batch_interval_minutes", "daily_publish_limit", "streamer_daily_limits"}
     for key in permitted & changes.keys():
         result[key] = changes[key]
     if not isinstance(result["streamers"], list) or not 1 <= len(result["streamers"]) <= 30:
@@ -85,8 +86,11 @@ def save_settings(changes):
             raise ValueError(f"{key}: ungültiger Wert")
     if result["facecam_share"] not in (1 / 3, 0.5):
         raise ValueError("Facecam-Anteil muss ein Drittel oder die Hälfte sein.")
-    from .daily_limit import configured_limit
+    from .daily_limit import configured_limit, configured_streamer_limits
     configured_limit(result)
+    limits = configured_streamer_limits(result)
+    if limits and set(limits) != set(result["streamers"]):
+        raise ValueError("Streamer-Tageslimits müssen alle ausgewählten Streamer genau abdecken.")
     atomic_json(RUNTIME / "settings.json", result)
     return result
 
@@ -168,7 +172,7 @@ class Store:
                 CREATE TABLE IF NOT EXISTS publication_ledger (
                     clip_id TEXT PRIMARY KEY, target_channel_id TEXT NOT NULL DEFAULT '',
                     state TEXT NOT NULL, observed_at REAL NOT NULL, published_at REAL,
-                    youtube_id TEXT NOT NULL DEFAULT ''
+                    youtube_id TEXT NOT NULL DEFAULT '', streamer_login TEXT NOT NULL DEFAULT ''
                 );
                 CREATE INDEX IF NOT EXISTS publication_ledger_day
                     ON publication_ledger(target_channel_id,state,published_at);
@@ -180,6 +184,8 @@ class Store:
                     db.execute(f"ALTER TABLE {table} ADD COLUMN target_channel_id TEXT NOT NULL DEFAULT ''")
             if "not_before" not in {r[1] for r in db.execute("PRAGMA table_info(jobs)")} :
                 db.execute("ALTER TABLE jobs ADD COLUMN not_before REAL NOT NULL DEFAULT 0")
+            if "streamer_login" not in {r[1] for r in db.execute("PRAGMA table_info(publication_ledger)")}:
+                db.execute("ALTER TABLE publication_ledger ADD COLUMN streamer_login TEXT NOT NULL DEFAULT ''")
         self.bind_unassigned(settings().get("channel_id", ""))
         from .daily_limit import migrate
         with self.db() as db:
@@ -241,7 +247,7 @@ class Store:
                 raise ValueError("Löschidentität oder Jobstatus stimmt nicht überein.")
             from .daily_limit import record_deleted, record_job
             record_job(db, row)
-            record_deleted(db, clip_id, youtube_id, time.time())
+            record_deleted(db, clip_id, youtube_id, time.time(), row["clip"])
             db.execute("INSERT OR REPLACE INTO deleted_clips VALUES (?,?,?,?)", (clip_id, row["clip"], youtube_id, time.time()))
             db.execute("DELETE FROM youtube_metadata_observations WHERE sample_id IN (SELECT id FROM performance_samples WHERE clip_id=?)", (clip_id,))
             for table in ("reports", "ratings", "performance_samples", "performance_checkpoints", "performance_sync", "learning_contexts"):
@@ -263,14 +269,17 @@ class Store:
     def transition(self, clip_id, expected, target, cfg=None):
         with self.db() as db:
             if target == "uploading":
-                from .daily_limit import status, record_job
+                from .daily_limit import status, record_job, streamer_available, streamer_login
                 db.execute("BEGIN IMMEDIATE")
                 row = db.execute("SELECT * FROM jobs WHERE id=?", (clip_id,)).fetchone()
                 if row is None:
                     return False
                 cfg = cfg or {**settings(), "channel_id": row["target_channel_id"] or settings().get("channel_id", "")}
                 owner, now = cfg.get("channel_id", ""), time.time()
-                if row["target_channel_id"] not in ("", owner) or status(db, cfg, now)["blocked"]:
+                daily = status(db, cfg, now)
+                if row["target_channel_id"] not in ("", owner) or not streamer_available(daily, streamer_login(row["clip"])):
+                    return False
+                if (daily.get("hourly") or {}).get("blocked"):
                     return False
                 if db.execute("""SELECT 1 FROM publication_ledger WHERE clip_id=?
                         OR (target_channel_id IN ('',?) AND state='reserved') LIMIT 1""", (clip_id, owner)).fetchone():
@@ -312,6 +321,8 @@ class Store:
         daily = self.daily_publish_status(cfg, now)
         if daily["blocked"]:
             due = max(due, daily["reset_at"])
+        if (daily.get("hourly") or {}).get("blocked"):
+            due = max(due, daily["hourly"]["reset_at"])
         return max(now, due, self.upload_blocked_until(cfg.get("channel_id") if cfg else None))
 
     def daily_publish_status(self, cfg, now=None):
@@ -366,6 +377,10 @@ class Store:
         ready = [r for r in self.rows("ready") if r["id"] not in held and same_channel(r) and r.get('not_before',0) <= now]
         from .telegram_review import approved
         ready = [r for r in ready if approved(r["result"], self)]
+        from .daily_limit import streamer_available, streamer_login, streamer_priority
+        daily = self.daily_publish_status(cfg or settings(), now)
+        ready = [r for r in ready if streamer_available(daily, streamer_login(r["clip"]))]
+        ready.sort(key=lambda r: streamer_priority(daily, streamer_login(r["clip"])))
         return ready[0] if ready else None
 
     def add_report(self, clip_id, note, position, cfg):

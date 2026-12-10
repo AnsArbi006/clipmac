@@ -1,6 +1,6 @@
 # ClipMac – Übergabe für den nächsten Codex-Chat
 
-Stand: 07.12.2026. Diese Datei beschreibt Arbeitsorte, Entscheidungen und offene Abnahmen. Aktuelle Konten, Warteschlangen und Veröffentlichungen immer live prüfen; keine Zugangsdaten hier ablegen.
+Stand: 10.12.2026. Diese Datei beschreibt Arbeitsorte, Entscheidungen und offene Abnahmen. Aktuelle Konten, Warteschlangen und Veröffentlichungen immer live prüfen; keine Zugangsdaten hier ablegen.
 
 ## Wo anfangen?
 
@@ -14,7 +14,7 @@ Stand: 07.12.2026. Diese Datei beschreibt Arbeitsorte, Entscheidungen und offene
 | Bereich | Ort / Bedeutung |
 | --- | --- |
 | Quellcode | [AnsArbi006/clipmac](https://github.com/AnsArbi006/clipmac) |
-| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-018-kinetic-style` |
+| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-019-balanced-streamers` |
 | Lokale Produktion | `~/Library/Application Support/ClipMac` |
 | Historischer Projektordner | `~/Documents/Codex/2026-11-17/frage-gibt-also-ich-hab-geh`; Wiederherstellungsquelle, kein zweiter Runtime-Start |
 | Lokales Dashboard | `http://127.0.0.1:8768` |
@@ -24,7 +24,7 @@ GitHub verwaltet den Quellcode. Google verbindet den YouTube-Zielkanal. Ein GitH
 
 ## Letzter ausdrücklich beauftragter Betriebsmodus
 
-- Papaplatte allein. Ab 02.12.2026: zunächst sieben Stunden; bei leerer Warteschlange schrittweise bis maximal 30 Tage zurückgehen. Beste noch unbekannte geeignete Clips nach Aufrufen, höchstens zehn neue Aufträge je Suche.
+- Ab 10.12.2026: Papaplatte und ohnePixel zu gleichen Teilen, höchstens fünf je Streamer und insgesamt zehn pro Tag. Bezahlprogramme ausdrücklich verworfen. Suche seit 02.12.2026: zunächst sieben Stunden; bei leerer Warteschlange schrittweise bis maximal 30 Tage zurückgehen. Beste noch unbekannte geeignete Clips nach Aufrufen, höchstens zehn neue Aufträge je Suche.
 - Neu beauftragt am 06.12.2026: **höchstens zehn Shorts pro Kalendertag in Europe/Berlin**. Innerhalb dieses Budgets bleiben höchstens drei pro Stunde bestehen. Zehn Suchergebnisse sind kein Tageslimit; mehrere Suchläufe dürfen nicht jeweils zehn neue Veröffentlichungen freigeben. Geeignete Clips werden nacheinander veröffentlicht; zehn ist eine Obergrenze, keine garantierte Menge.
 - Facecam oben etwa ein Drittel, Inhalt unten zwei Drittel; unsichere Schnitte nicht ungeprüft veröffentlichen.
 - Am 07.12.2026 gewählte Vorschau C für **neue** Render: bewegte Einzelwort-Untertitel, weiß/grüne Betonung und sparsame Kameraimpulse. CM-018 ist lokal bereitgestellt; vorhandene fertige und veröffentlichte Videos behalten ihre Fassung.
@@ -32,7 +32,13 @@ GitHub verwaltet den Quellcode. Google verbindet den YouTube-Zielkanal. Ein GitH
 
 Diese Angaben sind ein Entscheidungsschnappschuss, keine Bestätigung des aktuellen Laufzustands. Bei Widerspruch gilt die neuere ausdrückliche Nutzeranweisung.
 
-## Aktueller Auftrag CM-018
+## Aktueller Auftrag CM-019
+
+Status: Zur Prüfung, Branch `task/CM-019-balanced-streamers`, auf CM-018 aufgebaut. Zusätzliche Quoten je Quelle in `streamer_daily_limits`, Sprache je Quelle in `streamer_languages`. Gesamtbudget, Stundenpakete, Kanalbindung, Facecam-Pflicht und Stil C bleiben erhalten. Fehlende geeignete Clips eines Streamers geben dessen Plätze nicht für den anderen frei. Quellenverbrauch über Löschen und Neustart erhalten, unbekannte historische Quellen konservativ behandeln. Suche erweitert getrennt pro Streamer; vorhandene Papaplatte-Queue darf ohnePixel nicht blockieren. Metadaten und Transkription für ohnePixel auf Englisch, Papaplatte weiter Deutsch.
+
+Live-Vorprüfung am 10.12.2026: bereits zehn von zehn veröffentlicht, alle Papaplatte; zwei fertige Clips warten. Kein zusätzlicher Upload zur Umstellung und kein Budgetreset. Neue Aufteilung kann frühestens am nächsten Berliner Kalendertag greifen. Verifiziert vor Deployment: 295 synthetische/Mock-Tests, acht bestehende TikTok-Umgebungsskips, keine Fehler; JS-Syntax und unabhängiges Review bestanden. Synthetische Desktop- und schmale Ansicht bestätigen lesbare 5+5-Anzeige und bedienbares Quotenfeld. Ein bestehender allgemeiner Seitenüberlauf in schmaler Ansicht wurde nicht als vollständig behoben behauptet. Zusätzlich schützt das persistente aktuelle Ankerfensterbudget vor Uploadserien aus verspäteten Paketen; rückgestellte Paketmitglieder bleiben am nächsten Tag auswählbar. Produktiv am 10.12.2026 um 03:23 Uhr bereitgestellt, Sicherung unter `runtime/code-backups/balanced-streamers-20261210-032353`. Jobs, Quittungen, Löschhistorie und die zwei vorhandenen fertigen Dateien vor/nach Migration unverändert; SQLite quick_check=ok, genau ein Server und keine Worker-/Kanalfehler. Vorher aktive Automatik wiederhergestellt. Twitch hat beide Logins bestätigt. Die reguläre Suche fand fünf ohnePixel-Clips im Sieben-Stunden-Fenster; erster Clip ist fertig, Transkript/Metadaten Englisch, 1080x1920, kinetic-word v3, Layout v5 mit Kamera640 und geprüftem Split. Eine Stichprobe des Ausgabevideos zeigt Facecam oben und Inhalt unten. Heute weiterhin zehn verbrauchte Plätze und null verbleibend, keine Zusatzveröffentlichung; 5+5 kann frühestens am 11.12.2026 beginnen. Eine vollständige reale 5+5-Tagesfolge ist noch nicht beobachtet. Ein nichtssagender Originaltitel kann trotz Modellanweisung weiterhin einen schwachen Titel ergeben; die Quellenverteilung ist keine semantische Qualitätsbewertung.
+
+## Vorheriger Auftrag CM-018
 
 Status: **Zur Prüfung**, lokal bereitgestellt, Branch `task/CM-018-kinetic-style`, auf CM-017 / [PR #9](https://github.com/AnsArbi006/clipmac/pull/9) aufgebaut. Kein Merge. Der Nutzer hat die lokale Vorschau C akzeptiert; die integrierte Pipeline und das Deployment wurden anschließend separat geprüft. Vorschau- und Videodateien bleiben lokal.
 

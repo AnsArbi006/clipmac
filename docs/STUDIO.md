@@ -150,3 +150,15 @@ Rückweg CM-016: Automatik pausieren und laufende Jobs abschließen lassen, Serv
 - Der separate Kontotest bestätigt weiterhin „YouTube-Anmeldung abgelaufen oder widerrufen“. Keine neue OAuth-Freigabe oder erfolgreiche Wiederveröffentlichung als Teil dieses Auftrags. Tageslimit und Anmeldung bleiben getrennte Befunde.
 
 Rückweg: aktuelle Datenbank und Verbrauchsquittungen erhalten. Der vorherige Code kennt das Tageslimit nicht; bei Rücknahme die Automatik pausiert lassen, bis eine gleichwertige Tagesgrenze aktiv ist. Keine alte Datenbank über seitdem entstandene Quittungen kopieren.
+
+## CM-019: Feste Aufteilung zwischen Streamern
+
+Der Auftrag vom 10.12.2026 teilt das bisherige Tagesbudget zwischen Papaplatte und ohnePixel: höchstens fünf je Quelle, insgesamt höchstens zehn, weiterhin drei je Stundenfenster. `streamer_daily_limits` aktiviert persistente zusätzliche Quoten; eine leere Zuordnung erhält bisheriges Verhalten. Nur aufgeführte Quellen sind in diesem Modus zugelassen. Ein Quellenwechsel muss die Tagesanteile gemeinsam aktualisieren. Die Obergrenzen garantieren keine Clipmenge. Fehlende geeignete Clips werden nicht durch zusätzliche Clips der anderen Quelle ersetzt.
+
+Die Uploadquittung speichert die Quelle unabhängig von Jobkarten. Unbekannte historische Quellen zählen konservativ gegen jede Quellenquote. Auswahl und atomare Uploadreservierung berücksichtigen die Quelle; bereits volle Quellen blockieren freie Quellen nicht. Das Dashboard zeigt Aufteilung, Verbrauch und Schätzzeiten. Adaptive Suche startet für jede Quelle bei sieben Stunden und erweitert nur deren leere Warteschlange bis maximal 30 Tage.
+
+`streamer_languages` legt Deutsch für Papaplatte und Englisch für ohnePixel fest. Whisper, Titel und Hashtags verwenden diese Einstellung pro Clip; gemeinsame Konfiguration und fertige Dateien bleiben unverändert. Stil C und Facecam-Aufteilung gelten für beide. Es werden keine Bezahlprogramme verbunden oder Erlöse zugesagt.
+
+CM-019 prüft zusätzlich den belegten Verbrauch im aktuell konfigurierten Ankerfenster gegen die Paketgröße. Ein verspätetes altes Paket eröffnet kein neues vollständiges Paket in derselben Stunde. Der atomare Upload-Claim und die Plananzeige verwenden dieses persistente Fensterbudget; ohne Anker bleibt die vorhandene Pausenlogik bestehen.
+
+Abnahme am 10.12.2026: 295 Tests, acht bestehende TikTok-Umgebungsskips, keine Fehler; JS-Syntax und Veröffentlichungsscan über 107 Dateien bestanden. Lokale Bereitstellung, unveränderte Historie und fertige Dateien, laufende Automatik und erster englischer ohnePixel-Render verifiziert. Kein zusätzlicher Upload trotz Umstellung, da zehn Tagesplätze bereits belegt waren. Die tatsächliche 5+5-Verteilung eines vollständigen Folgetags bleibt als Laufzeitabnahme offen.
