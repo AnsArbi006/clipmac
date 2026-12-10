@@ -34,7 +34,7 @@ Diese Angaben sind ein Entscheidungsschnappschuss, keine Bestätigung des aktuel
 
 ## Aktueller Auftrag CM-022
 
-Status: Zur Prüfung, lokal bereitgestellt. Branch `task/CM-022-studio-analytics-layout`, auf CM-021 aufgebaut. Der Betreiber möchte sowohl Optik als auch Statistikansicht ähnlich YouTube Studio. Reine Frontendarbeit: helles Studio, große Kennzahlen-/Verlaufsfläche, Top-Videos und kompakte Kanalübersicht. Keine neuen Google-Rechte oder Produktionsregeln. [Datengrenzen und Abnahme](docs/STUDIO-ANALYTICS-LAYOUT.md).
+Status: Zur Prüfung, lokal bereitgestellt. [Draft-PR #14](https://github.com/AnsArbi006/clipmac/pull/14). Branch `task/CM-022-studio-analytics-layout`, auf CM-021 aufgebaut. Der Betreiber möchte sowohl Optik als auch Statistikansicht ähnlich YouTube Studio. Reine Frontendarbeit: helles Studio, große Kennzahlen-/Verlaufsfläche, Top-Videos und kompakte Kanalübersicht. Keine neuen Google-Rechte oder Produktionsregeln. [Datengrenzen und Abnahme](docs/STUDIO-ANALYTICS-LAYOUT.md).
 
 CM-022 am 10.12.2026 um 06:07 Berlin als fünf Frontenddateien ohne Neustart bereitgestellt. 373 Tests ausgeführt, acht bestehende Skips, keine Fehler. HTTP-Auslieferung, unveränderte Jobs/Quittungen/Konfiguration und aktiver Einzelserver bestätigt. Neue visuelle Desktop-/Mobilabnahme noch offen wegen der laufenden manuellen Google-Übergabe; die frühere CM-021-Sichtprüfung ist dafür kein Nachweis.
 

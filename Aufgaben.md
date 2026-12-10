@@ -330,7 +330,7 @@ CM-021-Abnahme: 363 Tests, acht bestehende Skips, reale Basisstatistiken erfolgr
 
 ## CM-022 – Studio-Optik und Analytics-Aufbau
 
-**Status:** Zur Prüfung, lokal bereitgestellt. Branch `task/CM-022-studio-analytics-layout`, auf CM-021 / PR #13 aufgebaut.
+**Status:** Zur Prüfung, lokal bereitgestellt. [Draft-PR #14](https://github.com/AnsArbi006/clipmac/pull/14). Branch `task/CM-022-studio-analytics-layout`, auf CM-021 / PR #13 aufgebaut.
 
 **Auftrag:** Gestaltung und Statistikansicht ähnlich YouTube Studio: helle Navigation, kompakte Filter, große Kennzahlen-/Verlaufsfläche, Top-Videos mit Vorschaubildern und weiterhin Streamer-Profile. Backend und Betriebsregeln beibehalten.
 
