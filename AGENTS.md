@@ -12,6 +12,8 @@ Lies zuerst [CODEX.md](CODEX.md), [README.md](README.md), den aktuellen Auftrag 
 
 ## Aktuelle Produktentscheidungen
 
+- CM-021: Performance als Startseite, historische Streamer-Profile und separate Betriebsansicht. Kanalgesamtwerte, Summe bekannter Videos und Analytics-Zeiträume strikt unterscheiden. Aktuelle Zähler gefilterter Veröffentlichungskohorten sind keine Zeitraum-Views. Fehlende Daten nicht als null ausgeben. Analytics-Lesezugänge getrennt von Uploader-Tokens speichern; keine automatische Rechteerweiterung. [Vertrag und Abnahme](docs/PERFORMANCE-DASHBOARD.md).
+
 - CM-020: sieben getrennte Dashboard-Ansichten statt einer langen Sammelseite. Die Kanalauswahl in der Übersicht ist rein lesend; Kontoaktivierung und Profilaktivierung bleiben getrennt. Bestehende API-Sperren und Produktionsregeln erhalten. UI-/Testvertrag: [docs/STUDIO-REWORK.md](docs/STUDIO-REWORK.md). Frontenddateien können ohne Worker-Neustart bereitgestellt werden; keine Datenrücksetzung für einen Designwechsel.
 
 - Auftrag CM-014: einfaches Verbinden mehrerer YouTube-Kanäle, verständlicher Veröffentlichungsplan, breites Studio-Dashboard und dauerhafte Übergabedokumentation.

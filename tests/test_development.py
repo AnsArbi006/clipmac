@@ -127,7 +127,12 @@ assert with_error
                 token = re.search(r"const token='([^']+)'", html).group(1)
                 with open_local(base+'/api/state', timeout=3) as response: state = json.load(response)
                 self.assertTrue(state['development'])
-                for endpoint in ('start','twitch','youtube-client','youtube-connect','tiktok/start','tiktok/connect','tiktok/check'):
+                self.assertIn('insights', state)
+                self.assertFalse(state['insights']['refresh']['can_refresh'])
+                self.assertFalse(state['insights']['refresh']['running'])
+                self.assertFalse((Path(temp)/'insights-cache.json').exists())
+                for endpoint in ('start','twitch','youtube-client','youtube-connect','tiktok/start','tiktok/connect','tiktok/check',
+                                 'insights/refresh','analytics/connect'):
                     request = Request(base+'/api/'+endpoint, data=b'{}', headers={'Content-Type':'application/json','X-ClipMac-Token':token})
                     with self.assertRaises(HTTPError) as ctx: open_local(request, timeout=3)
                     self.assertEqual(ctx.exception.code,400)

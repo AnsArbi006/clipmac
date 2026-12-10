@@ -15,6 +15,7 @@ from .environment import DEVELOPMENT, require_live
 from . import studio, profiles
 from .tiktok_service import TikTokController
 from .telegram_review import TelegramReviews
+from .insights import InsightsService
 
 
 class LocalHTTPServer(ThreadingHTTPServer):
@@ -34,9 +35,13 @@ def serve(port=8768):
     engine = Engine()
     tiktok = TikTokController(engine.store)
     telegram = TelegramReviews(engine.store)
+    insights = InsightsService(engine.store, auth_lock=engine.auth_lock)
     csrf = random_secrets.token_urlsafe(32)
     auth_running = threading.Event()
     auth_error = {"message": ""}
+    oauth_claim = threading.Lock()
+    analytics_running = threading.Event()
+    analytics_auth_state = {"error": "", "channel_id": ""}
     accounts.ensure_legacy()
     engine.store.bind_unassigned(accounts.snapshot().get("active_id", ""))
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
@@ -75,7 +80,7 @@ def serve(port=8768):
                 return self.send((ROOT / "clipmac" / "layout-preview.html").read_bytes(), content_type="text/html; charset=utf-8")
             if path == "/feedback-ui.js":
                 return self.send((ROOT / "clipmac" / "feedback-ui.js").read_bytes(), content_type="text/javascript; charset=utf-8")
-            if path in ("/studio.js", "/studio.css", "/learning-ui.js", "/learning.css", "/gallery.js", "/gallery.css", "/tiktok-ui.js", "/tiktok.css"):
+            if path in ("/studio.js", "/studio.css", "/insights.js", "/insights.css", "/learning-ui.js", "/learning.css", "/gallery.js", "/gallery.css", "/tiktok-ui.js", "/tiktok.css"):
                 mime = "text/javascript; charset=utf-8" if path.endswith(".js") else "text/css; charset=utf-8"
                 return self.send((ROOT / "clipmac" / path[1:]).read_bytes(), content_type=mime)
             if path == "/api/learning/export":
@@ -89,7 +94,9 @@ def serve(port=8768):
                 state = engine.snapshot()
                 studio_state = studio.snapshot(state, engine.store)
                 return self.send({**state, "studio": studio_state, "development": DEVELOPMENT,
+                                  "insights": insights.snapshot(state, studio_state["accounts"]),
                                   "auth_running": auth_running.is_set(), "auth_error": auth_error["message"],
+                                  "analytics_auth": {**analytics_auth_state, "running": analytics_running.is_set()},
                                   "youtube_connected": any(a["active"] and a["connected"] for a in studio_state["accounts"]["items"]),
                                   "demo_ready": (RUNTIME / "demo" / "final.mp4").exists()})
             if path == "/api/tiktok/state":
@@ -175,7 +182,34 @@ def serve(port=8768):
                 path = urlparse(self.path).path
                 if DEVELOPMENT and path not in {"/api/settings", "/api/report", "/api/report-withdraw", "/api/rating", "/api/pause", "/api/skip"}:
                     require_live("Kontozugriff oder Automatik")
-                if path == "/api/profiles/save":
+                if path == "/api/insights/refresh":
+                    result = insights.request_refresh(channel_id=body.get("channel_id", ""),
+                                                      period=body.get("period", "28"))
+                    return self.send(result)
+                elif path == "/api/analytics/connect":
+                    from . import analytics_auth
+                    channel_id = body.get("channel_id", "")
+                    if channel_id not in {a["id"] for a in accounts.snapshot()["items"]}:
+                        raise ValueError("Bitte einen bereits verbundenen YouTube-Kanal wählen.")
+                    if not oauth_claim.acquire(blocking=False):
+                        raise ValueError("Anmeldung läuft bereits im Browser.")
+                    analytics_auth_state.update(error="", channel_id=channel_id)
+                    analytics_running.set()
+                    def analytics_connect():
+                        try:
+                            analytics_auth.connect(channel_id)
+                            insights.request_refresh(channel_id=channel_id, period="28")
+                            engine.store.log("Lesender YouTube-Analytics-Zugang verbunden.")
+                        except Exception as exc:
+                            from .youtube_analytics import safe_error
+                            analytics_auth_state["error"] = str(safe_error(exc))
+                            engine.store.log(analytics_auth_state["error"])
+                        finally:
+                            analytics_running.clear()
+                            oauth_claim.release()
+                    threading.Thread(target=analytics_connect, daemon=True).start()
+                    return self.send({"ok": True})
+                elif path == "/api/profiles/save":
                     if auth_running.is_set():
                         raise ValueError("Bitte die Google-Anmeldung zuerst abschließen.")
                     with engine.auth_lock:
@@ -230,11 +264,11 @@ def serve(port=8768):
                     atomic_json(RUNTIME / "credentials" / "twitch.json",
                                 {"client_id": body["client_id"].strip(), "client_secret": body["client_secret"].strip()}, private=True)
                 elif path == "/api/youtube-client":
-                    if auth_running.is_set():
+                    if oauth_claim.locked():
                         raise ValueError("Anmeldung läuft bereits.")
                     publisher.save_client(body)
                 elif path == "/api/youtube-connect":
-                    if auth_running.is_set():
+                    if not oauth_claim.acquire(blocking=False):
                         raise ValueError("Anmeldung läuft bereits im Browser.")
                     engine.pause()
                     auth_error["message"] = ""
@@ -250,6 +284,7 @@ def serve(port=8768):
                             engine.store.log(auth_error["message"])
                         finally:
                             auth_running.clear()
+                            oauth_claim.release()
                     threading.Thread(target=auth, daemon=True).start()
                 elif path == "/api/retry":
                     engine.retry(body["id"])
@@ -277,12 +312,14 @@ def serve(port=8768):
         engine.launch()
         tiktok.launch()
         telegram.launch()
+        insights.start()
     engine.store.log(f"ClipMac bereit: http://127.0.0.1:{port} – Automatik ist pausiert.")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        insights.close()
         telegram.stop.set()
         tiktok.stop()
         tiktok.shutdown.set()

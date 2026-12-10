@@ -116,7 +116,7 @@ class Element {
 }
 const html=fs.readFileSync('clipmac/ui.html','utf8');
 for(const match of html.matchAll(/id="([^"]+)"/g))new Element().id=match[1];
-const panels=['overview','plan','library','channels','import','integrations','activity'].map(v=>nodes.get('view-'+v));
+const panels=['overview','streamers','operations','plan','library','channels','import','integrations','activity'].map(v=>nodes.get('view-'+v));
 const links=panels.map(p=>{const e=new Element('a');e.dataset.view=p.id.slice(5);return e});
 const sidebar=new Element('aside');
 const context={Intl,Date,Map,Set,Number,Boolean,String,Math,Error,Object,JSON,Infinity,URLSearchParams,
@@ -144,7 +144,7 @@ class StudioPresentationTests(unittest.TestCase):
 
     def test_routes_and_legacy_links_resolve_without_account_changes(self):
         self.run_js(r'''
-for(const view of ['overview','plan','library','channels','import','integrations','activity'])assert.equal(context.studioRoute('#'+view).view,view);
+for(const view of ['overview','streamers','operations','plan','library','channels','import','integrations','activity'])assert.equal(context.studioRoute('#'+view).view,view);
 for(const [old,current] of Object.entries({'publishing-plan':'plan','video-library':'library','channel-hub':'channels','studio-create':'channels','studio-integrations':'integrations','studio-main':'overview'}))assert.equal(context.studioRoute('#'+old).view,current);
 assert.deepEqual(plain(context.studioRoute('#plan?filter=blocked')),{view:'plan',filter:'blocked'});
 assert.equal(context.studioRoute('#untrusted-route').view,'overview');
@@ -323,7 +323,7 @@ class StudioMarkupTests(unittest.TestCase):
         views = {attrs["id"]: attrs for _, attrs in markup.elements
                  if "studio-view" in attrs.get("class", "").split()}
         self.assertEqual(set(views), {"view-"+v for v in
-                                     ("overview", "plan", "library", "channels", "import", "integrations", "activity")})
+                                     ("overview", "streamers", "operations", "plan", "library", "channels", "import", "integrations", "activity")})
         self.assertNotIn("hidden", views["view-overview"])
         self.assertTrue(all("hidden" in attrs for key, attrs in views.items() if key != "view-overview"))
         for tag, attrs in markup.elements:

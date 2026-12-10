@@ -14,7 +14,7 @@ Stand: 10.12.2026. Diese Datei beschreibt Arbeitsorte, Entscheidungen und offene
 | Bereich | Ort / Bedeutung |
 | --- | --- |
 | Quellcode | [AnsArbi006/clipmac](https://github.com/AnsArbi006/clipmac) |
-| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-020-studio-rework` |
+| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-021-performance-dashboard` |
 | Lokale Produktion | `~/Library/Application Support/ClipMac` |
 | Historischer Projektordner | `~/Documents/Codex/2026-11-17/frage-gibt-also-ich-hab-geh`; Wiederherstellungsquelle, kein zweiter Runtime-Start |
 | Lokales Dashboard | `http://127.0.0.1:8768` |
@@ -32,7 +32,15 @@ GitHub verwaltet den Quellcode. Google verbindet den YouTube-Zielkanal. Ein GitH
 
 Diese Angaben sind ein Entscheidungsschnappschuss, keine Bestätigung des aktuellen Laufzustands. Bei Widerspruch gilt die neuere ausdrückliche Nutzeranweisung.
 
-## Aktueller Auftrag CM-020
+## Aktueller Auftrag CM-021
+
+Status: Zur Prüfung, Branch `task/CM-021-performance-dashboard`, auf CM-020 aufgebaut. Performance ist die Startseite; historische Streamer erhalten Profile mit Videobestand, Aufrufen und optionalen Analytics-Daten. Betrieb/Warteschlange bleiben getrennt. Ein privater Cache aktualisiert bekannte Videos auch nach den bisherigen 1-/2-/24h-Checkpoints weiter. Faktenvertrag und Abnahme: [PERFORMANCE-DASHBOARD.md](docs/PERFORMANCE-DASHBOARD.md).
+
+Kanalgesamtwerte, Summe bekannter Videos und echte Analytics-Zeiträume nicht vermischen. Der aktuelle Videozahlenmodus filtert Veröffentlichungskohorten; Abos werden nur als direkt über Videos gewonnene Abos aus Analytics ausgewiesen. Fehlende Messwerte bleiben fehlend. Keine Modelle werden trainiert. Analytics nutzt eine zusätzliche ausdrücklich beauftragte Lesefreigabe in separaten Tokendateien; Uploadkonten, 5+5, Tageslimit und Zielbindungen bleiben erhalten.
+
+CM-021 ist am 10.12.2026 um 05:36 Berlin lokal bereitgestellt. 363 Tests ausgeführt, acht bestehende Skips, keine Fehler. Desktop-/Mobilprüfung und reale Data-API-Messung erfolgreich: 225 von 226 bekannten Veröffentlichungen abrufbar, keine Testuploads. Jobs, dauerhafte Uploadquittungen, Löschhistorie und Konfiguration beim Neustart unverändert; Automatik wieder aktiv. Zusätzlicher Analytics-Lesezugang ist nach ausdrücklicher Betreiberfreigabe separat gespeichert und kanalverifiziert. Noch offen: Analytics API im vorhandenen Google-Projekt aktivieren; Google Cloud verlangt vorher Zwei-Faktor-Anmeldung des Kontos. Keine Abogewinne als live geprüft ausgeben. Details und Rückweg stehen in PERFORMANCE-DASHBOARD.md.
+
+## Vorheriger Auftrag CM-020
 
 Status: Zur Prüfung, Branch `task/CM-020-studio-rework`, auf CM-019 aufgebaut. Vollständiges UI-/UX-Rework mit sieben getrennten Ansichten, kanalbezogener Übersicht, sichtbaren Wartegründen, großen Videovorschauen und fokuserhaltender Galerie. Alle Uploadregeln und Kontodaten bleiben erhalten. Design und Prüffälle: [STUDIO-REWORK.md](docs/STUDIO-REWORK.md). Am 10.12.2026 um 05:19 Uhr lokal bereitgestellt. 314 Tests ausgeführt, acht bestehende TikTok-Umgebungsskips, keine Fehler; JS-Syntax und diff-check sauber. Synthetische Browserprüfung: alle sieben Ansichten bei 375 CSS-Pixeln ohne horizontalen Seitenüberlauf; Desktop bei 1600 CSS-Pixeln, Navigation, Such-/Kanalfilter, echtes lokales Testvideo, Bewertung im Dialog, Terminaufklappen, reduzierte Bewegung und sichtbare Verbindungswarnung nach Serverstopp. Eine neue OAuth-Anmeldung oder Veröffentlichung wurde damit nicht getestet.
 

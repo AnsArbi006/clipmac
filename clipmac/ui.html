@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Übersicht · ClipMac Studio</title>
+<title>Dashboard · ClipMac Studio</title>
 <link rel="stylesheet" href="/learning.css">
 <link rel="stylesheet" href="/gallery.css">
 <link rel="stylesheet" href="/tiktok.css">
 <link rel="stylesheet" href="/studio.css">
+<link rel="stylesheet" href="/insights.css">
 </head>
 <body>
 <a class="skip-link" href="#studio-main">Zum Inhalt springen</a>
@@ -28,19 +29,28 @@
 <svg viewBox="0 0 24 24" aria-hidden="true">
 <path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/>
 </svg>
-<span>Übersicht</span>
+<span>Dashboard</span>
 </a>
-<a href="#plan" data-view="plan">
-<svg viewBox="0 0 24 24" aria-hidden="true">
-<path d="M8 3v4m8-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v13H3V7a2 2 0 0 1 2-2Z M7 14h3m4 0h3m-10 3h3"/>
-</svg>
-<span>Warteschlange</span>
+<a href="#streamers" data-view="streamers">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2"/></svg>
+<span>Streamer</span>
 </a>
 <a href="#library" data-view="library">
 <svg viewBox="0 0 24 24" aria-hidden="true">
 <path d="M4 4h16v16H4z M10 8l6 4-6 4Z"/>
 </svg>
 <span>Videobibliothek</span>
+</a>
+<span class="nav-section-label">VERÖFFENTLICHUNG & VERWALTUNG</span>
+<a href="#operations" data-view="operations">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 4 4-4 4m7 1h9M3 3h18v18H3z"/></svg>
+<span>Betrieb</span>
+</a>
+<a href="#plan" data-view="plan">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M8 3v4m8-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v13H3V7a2 2 0 0 1 2-2Z M7 14h3m4 0h3m-10 3h3"/>
+</svg>
+<span>Warteschlange</span>
 </a>
 <a href="#channels" data-view="channels">
 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -78,7 +88,7 @@
 </aside>
 <main id="studio-main" tabindex="-1">
 <header class="studio-topbar">
-<div class="studio-breadcrumb">Studio <span>/</span> <strong id="breadcrumb-page">Übersicht</strong>
+<div class="studio-breadcrumb">Studio <span>/</span> <strong id="breadcrumb-page">Dashboard</strong>
 </div>
 <div class="header-actions">
 <span id="connection-state" class="connection-state" role="status">Verbinde …</span>
@@ -91,8 +101,8 @@
 </header>
 <div class="page-heading">
 <div>
-<h1 id="page-title" tabindex="-1">Übersicht</h1>
-<p id="page-description">Deine nächsten Videos und der aktuelle Stand.</p>
+<h1 id="page-title" tabindex="-1">Dashboard</h1>
+<p id="page-description">Deine Reichweite, Videos und stärksten Streamer im Überblick.</p>
 </div>
 <span class="studio-date" id="studio-date">
 </span>
@@ -100,7 +110,13 @@
 <div id="message" class="message" role="alert">
 </div>
 <div id="connection-warning" class="status" role="alert" hidden>Die Verbindung zu ClipMac ist unterbrochen. Der angezeigte Stand kann veraltet sein. Verbindung wird automatisch erneut geprüft.</div>
-<section id="view-overview" class="studio-view" aria-label="Übersicht">
+<section id="view-overview" class="studio-view" aria-label="Dashboard">
+<div id="insights-dashboard"><p class="empty">Deine Videozahlen werden geladen …</p></div>
+</section>
+<section id="view-streamers" class="studio-view" aria-label="Streamer" hidden>
+<div id="insights-streamers"></div>
+</section>
+<section id="view-operations" class="studio-view" aria-label="Betrieb" hidden>
 <div class="overview-toolbar">
 <label for="overview-channel">Kanal im Überblick</label>
 <select id="overview-channel">
@@ -715,4 +731,4 @@ $('status').textContent=(s.active?'Automatik läuft · '+(s.publish_stage||s.sta
 $('rated-count').textContent=s.learning?.rated_count||0;renderGallery(s);if(typeof renderStudio==='function')renderStudio(s);
 const events=$('events');events.replaceChildren();for(const e of s.events)events.append(el('div',new Date(e.at*1000).toLocaleTimeString('de-DE')+' · '+e.message,'event'))}
 
-</script><script src="/studio.js"></script><script src="/learning-ui.js"></script><script src="/gallery.js"></script><script src="/feedback-ui.js"></script><script src="/tiktok-ui.js"></script><script src="/telegram-ui.js"></script></body></html>
+</script><script src="/studio.js"></script><script src="/learning-ui.js"></script><script src="/gallery.js"></script><script src="/insights.js"></script><script src="/feedback-ui.js"></script><script src="/tiktok-ui.js"></script><script src="/telegram-ui.js"></script></body></html>
