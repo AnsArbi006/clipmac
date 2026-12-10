@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dashboard · ClipMac Studio</title>
+<title>Kanalanalysen · ClipMac Studio</title>
 <link rel="stylesheet" href="/learning.css">
 <link rel="stylesheet" href="/gallery.css">
 <link rel="stylesheet" href="/tiktok.css">
@@ -22,14 +22,14 @@
 <strong>ClipMac <small>CREATOR STUDIO</small>
 </strong>
 </a>
-<span class="sidebar-label">ARBEITSPLATZ</span>
+<span class="sidebar-label">DEIN STUDIO</span>
 <button type="button" id="mobile-nav-toggle" aria-expanded="false" aria-controls="studio-navigation">Menü öffnen</button>
 <nav id="studio-navigation" aria-label="Studio-Navigation">
 <a href="#overview" data-view="overview">
 <svg viewBox="0 0 24 24" aria-hidden="true">
-<path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/>
+<path d="M4 20V10h4v10Zm6 0V4h4v16Zm6 0v-7h4v7Z"/>
 </svg>
-<span>Dashboard</span>
+<span>Analytics</span>
 </a>
 <a href="#streamers" data-view="streamers">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2"/></svg>
@@ -41,7 +41,7 @@
 </svg>
 <span>Videobibliothek</span>
 </a>
-<span class="nav-section-label">VERÖFFENTLICHUNG & VERWALTUNG</span>
+<span class="nav-section-label">VERWALTEN</span>
 <a href="#operations" data-view="operations">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 4 4-4 4m7 1h9M3 3h18v18H3z"/></svg>
 <span>Betrieb</span>
@@ -88,21 +88,19 @@
 </aside>
 <main id="studio-main" tabindex="-1">
 <header class="studio-topbar">
-<div class="studio-breadcrumb">Studio <span>/</span> <strong id="breadcrumb-page">Dashboard</strong>
+<div class="studio-breadcrumb">Studio <span>/</span> <strong id="breadcrumb-page">Kanalanalysen</strong>
 </div>
 <div class="header-actions">
 <span id="connection-state" class="connection-state" role="status">Verbinde …</span>
-<div class="buttons">
-<button id="start" class="primary">Automatik starten</button>
-<button id="pause">Pausieren</button>
-</div>
+<a href="#operations" id="automation-state" class="automation-state">Automatik wird geprüft</a>
+<a href="#import" class="linkbutton header-create">Video importieren</a>
 <button id="open-settings" class="topbar-settings">Einstellungen</button>
 </div>
 </header>
 <div class="page-heading">
 <div>
-<h1 id="page-title" tabindex="-1">Dashboard</h1>
-<p id="page-description">Deine Reichweite, Videos und stärksten Streamer im Überblick.</p>
+<h1 id="page-title" tabindex="-1">Kanalanalysen</h1>
+<p id="page-description">Verstehe deine Reichweite und finde heraus, welche Videos funktionieren.</p>
 </div>
 <span class="studio-date" id="studio-date">
 </span>
@@ -110,13 +108,17 @@
 <div id="message" class="message" role="alert">
 </div>
 <div id="connection-warning" class="status" role="alert" hidden>Die Verbindung zu ClipMac ist unterbrochen. Der angezeigte Stand kann veraltet sein. Verbindung wird automatisch erneut geprüft.</div>
-<section id="view-overview" class="studio-view" aria-label="Dashboard">
+<section id="view-overview" class="studio-view" aria-label="Kanalanalysen">
 <div id="insights-dashboard"><p class="empty">Deine Videozahlen werden geladen …</p></div>
 </section>
 <section id="view-streamers" class="studio-view" aria-label="Streamer" hidden>
 <div id="insights-streamers"></div>
 </section>
 <section id="view-operations" class="studio-view" aria-label="Betrieb" hidden>
+<div class="operations-controls"><span>Automatik steuern</span><div class="buttons">
+<button id="start" class="primary">Automatik starten</button>
+<button id="pause">Pausieren</button>
+</div></div>
 <div class="overview-toolbar">
 <label for="overview-channel">Kanal im Überblick</label>
 <select id="overview-channel">

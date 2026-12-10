@@ -1,9 +1,17 @@
 /* CM-021: read-only performance exploration. Only explicit buttons request refresh/OAuth. */
 let insightsLastState = null;
-const insightsControls = {channel:'', source:'', range:'28', mode:'current', comparison:'median', videoStatus:'all', videoSort:'views', query:'', limit:24};
+const insightsControls = {channel:'', source:'', range:'28', mode:'current', metric:'views', comparison:'median', videoStatus:'all', videoSort:'views', query:'', limit:24};
 const insightsRenderKeys = new Map();
 const insightsAction = {busy:false, text:'', error:false};
 let insightsMethodOpen = false;
+let insightsDashboardDetailsOpen = false;
+let insightsChartDataOpen = false;
+const insightsChartMetrics = {
+ views:{key:'views',label:'Aufrufe',unit:'Aufrufe',decimals:0,scale:1},
+ watch_time:{key:'estimatedMinutesWatched',label:'Wiedergabezeit (Std.)',unit:'Stunden',decimals:1,scale:1/60},
+ subscribers:{key:'subscribersGained',label:'Gewonnene Abos',unit:'gewonnene Abos',decimals:0,scale:1},
+ likes:{key:'likes',label:'Likes',unit:'Likes',decimals:0,scale:1}
+};
 const insightsRanges = {'7':'Letzte 7 Tage', '28':'Letzte 28 Tage', '90':'Letzte 90 Tage', all:'Gesamter Bestand'};
 const insightsStatuses = {queued:'In Warteschlange',downloading:'Download',editing:'Wird geschnitten',ready:'Schnitt fertig',uploading:'Wird hochgeladen',published:'Veröffentlicht',uploaded_private:'Hochgeladen · Sichtbarkeit prüfen',failed:'Fehlgeschlagen',policy_blocked:'Prüfung erforderlich',upload_unknown:'Upload unklar',skipped:'Übersprungen'};
 function insightsNode(tag, text, cls) { const node=document.createElement(tag); if(text!==undefined)node.textContent=String(text); if(cls)node.className=cls; return node; }
@@ -24,12 +32,15 @@ function insightsRoute() {
  const hash=typeof window!=='undefined'?window.location.hash:'#overview';
  const [view,query='']=(hash||'#overview').replace(/^#/,'').split('?');
  const p=new URLSearchParams(query);
- return {view,streamer:p.get('streamer')||'',channel:p.get('channel')||'',source:p.get('source')||'',range:Object.hasOwn(insightsRanges,p.get('range'))?p.get('range'):'28',mode:p.get('mode')==='analytics'?'analytics':'current'};
+ const channels=(insightsLastState?.insights?.channels||[]).filter(c=>c.id);
+ const defaultChannel=channels.find(c=>c.active)?.id||channels.find(c=>c.id===insightsLastState?.settings?.channel_id)?.id||channels.find(c=>c.connected)?.id||channels[0]?.id||'';
+ const channel=p.has('channel')?(p.get('channel')==='all'?'':p.get('channel')||''):defaultChannel;
+ return {view,streamer:p.get('streamer')||'',channel,source:p.get('source')||'',range:Object.hasOwn(insightsRanges,p.get('range'))?p.get('range'):'28',mode:p.get('mode')==='analytics'?'analytics':'current'};
 }
 function insightsHref(view, changes={}) {
  const p=new URLSearchParams();
  const values={channel:insightsControls.channel,source:insightsControls.source,range:insightsControls.range,mode:insightsControls.mode,...changes};
- for(const [key,value] of Object.entries(values))if(value!==''&&value!==null&&value!==undefined)p.set(key,String(value));
+ for(const [key,value] of Object.entries(values))if(value!==null&&value!==undefined&&(value!==''||key==='channel'))p.set(key,key==='channel'&&value===''?'all':String(value));
  return '#'+view+(p.size?'?'+p.toString():'');
 }
 function insightsNavigate(changes={}) {
@@ -153,9 +164,149 @@ function insightsChannelTotals(model) {
  const list=insightsNode('div',undefined,'insights-channel-grid');
  for(const channel of model.selectedChannels){const card=insightsNode('article',undefined,'insights-channel-card'),stats=channel.stats||{};card.append(insightsNode('h3',channel.title||channel.id));const metrics=insightsNode('div',undefined,'insights-channel-totals');for(const [key,label] of [['views','Kanalaufrufe'],['subscribers','Abonnenten'],['video_count','Videos']]){const cell=insightsNode('div');cell.append(insightsNode('strong',insightsNumber(stats[key])),insightsNode('span',label));metrics.append(cell)}card.append(metrics,insightsNode('small',`Stand: ${insightsTime(stats.observed_at)}. Abonnentenzahlen können von YouTube gerundet werden.`));if(stats.hidden_subscribers)card.append(insightsNode('small','Der Kanal blendet seine Abonnentenzahl aus.'));if(stats.error||stats.stale)card.append(insightsNode('p',stats.error||'Kanalgesamtwerte sind als veraltet markiert.','insights-notice'));if(stats.collection_error&&stats.collection_error!==stats.error)card.append(insightsNode('p',stats.collection_error,'insights-notice'));list.append(card)}panel.append(list);return panel;
 }
+function insightsDayNumber(day) {
+ if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day))return null;
+ const date=new Date(day+'T00:00:00Z');
+ return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===day?Math.floor(date.getTime()/86400000):null;
+}
+function insightsReportBasis(model,controls=insightsControls) {
+ const reports=model.selectedChannels.map(channel=>channel.analytics?.periods?.[controls.range]);
+ if(!reports.length||reports.some(report=>!report))return {valid:false,state:'missing',reason:'Für die gewählten Kanäle liegt noch kein vollständiger Satz von Zeitraum-Berichten vor.',reports:[]};
+ const first=reports[0],start=insightsDayNumber(first.start_date),end=insightsDayNumber(first.end_date);
+ if(start===null||end===null||end<start||end-start>36600||!first.timezone)return {valid:false,state:'invalid',reason:'Der Zeitraum des Berichts ist nicht eindeutig. Bitte die Daten aktualisieren.',reports:[]};
+ if(reports.some(report=>report.start_date!==first.start_date||report.end_date!==first.end_date||report.timezone!==first.timezone))return {valid:false,state:'incompatible',reason:'Die Kanäle haben unterschiedliche Berichtszeiträume oder Zeitzonen. Wähle einen einzelnen Kanal, um sie nicht falsch zusammenzurechnen.',reports:[]};
+ return {valid:true,state:'ready',reports,start,end,startDate:first.start_date,endDate:first.end_date,timezone:first.timezone,stale:reports.some(r=>r.stale||r.error),observedAt:reports.every(r=>insightsValue(r.observed_at)!==null)?Math.min(...reports.map(r=>r.observed_at)):null};
+}
+function insightsDailySeries(model,metric='views',controls=insightsControls) {
+ const definition=insightsChartMetrics[metric]||insightsChartMetrics.views;
+ if(controls.mode!=='analytics')return {state:'current',points:[],reason:'Aktuelle Videozahlen sind Gesamtzähler, keine Tageswerte. Für den zeitlichen Verlauf auf „YouTube-Zeitraum“ wechseln.'};
+ if(controls.source)return {state:'source',points:[],reason:'Für einzelne Streamer liegen keine Tagesreihen vor. Ihre Zeitraumwerte stehen oben und bei den Videos. Entferne den Quellenfilter für den Verlauf des ganzen Kanals.'};
+ const basis=insightsReportBasis(model,controls);if(!basis.valid)return {...basis,points:[]};
+ const maps=basis.reports.map(report=>{const values=new Map();for(const row of report.daily||[]){const day=insightsDayNumber(row.day);if(day===null||day<basis.start||day>basis.end)continue;values.set(day,values.has(day)?null:insightsValue(row[definition.key]))}return values});
+ const points=[];
+ for(let day=basis.start;day<=basis.end;day++){
+  const values=maps.map(map=>map.get(day));
+  const complete=values.every(value=>insightsValue(value)!==null);
+  points.push({day:new Date(day*86400000).toISOString().slice(0,10),value:complete?values.reduce((sum,value)=>sum+value,0)*definition.scale:null});
+ }
+ const measured=points.filter(point=>point.value!==null).length;
+ return {...basis,state:measured?'ready':'empty',points,measured,missing:points.length-measured,reason:measured?'':'Für diese Kennzahl sind noch keine Tageswerte verfügbar. Fehlende Tage werden nicht als null ergänzt.'};
+}
+function insightsOverviewMetrics(model,controls=insightsControls) {
+ const basis=controls.mode==='analytics'?insightsReportBasis(model,controls):null;
+ return Object.entries(insightsChartMetrics).map(([id,definition])=>{
+  let value=null,note='';
+  if(controls.mode!=='analytics'){
+   value=id==='views'?model.views:id==='likes'?model.likes:null;
+   note=id==='views'?`${model.measured} bekannte Videos gemessen`:id==='likes'?`${model.likesMeasured} bekannte Videos gemessen`:'Nur mit YouTube-Zeitraumdaten';
+  }else if(!basis.valid){note='Zeitraumbericht nicht verfügbar'}
+  else if(controls.source){
+   const values=model.cohort.map(video=>insightsMetric(video,definition.key,controls)),known=values.filter(value=>value!==null);
+   value=known.length?known.reduce((sum,item)=>sum+item,0)*definition.scale:null;
+   note=`${known.length} von ${model.count} bekannten Videos`+(id==='subscribers'?' · direkt über diese Videos':'');
+  }else{
+   const values=basis.reports.map(report=>insightsValue(report.summary?.[definition.key]));
+   value=values.every(item=>item!==null)?values.reduce((sum,item)=>sum+item,0)*definition.scale:null;
+   note=model.selectedChannels.length===1?'Ganzer Kanal im Zeitraum':`${model.selectedChannels.length} ganze Kanäle im Zeitraum`;
+  }
+  return {id,...definition,value,note};
+ });
+}
+function insightsChartGeometry(points) {
+ const left=136,right=780,top=22,bottom=222;
+ const known=points.filter(point=>insightsValue(point.value)!==null),maximum=Math.max(1,...known.map(point=>point.value));
+ const positions=points.map((point,index)=>{const value=insightsValue(point.value);return {...point,value,x:points.length<2?(left+right)/2:left+index*(right-left)/(points.length-1),y:value===null?null:bottom-value/maximum*(bottom-top)}});
+ const segments=[];let current=[];
+ for(const point of positions){if(point.y===null){if(current.length)segments.push(current);current=[]}else current.push(point)}if(current.length)segments.push(current);
+ const path=segments.map(segment=>segment.map((point,index)=>(index?'L':'M')+point.x.toFixed(2)+' '+point.y.toFixed(2)).join(' ')).join(' ');
+ return {left,right,top,bottom,maximum,positions,segments,path};
+}
+function insightsSvg(tag,attributes={},text) {
+ const node=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [key,value] of Object.entries(attributes))node.setAttribute(key,String(value));if(text!==undefined)node.textContent=String(text);return node;
+}
+function insightsChart(model,metric) {
+ const series=insightsDailySeries(model,metric.id),area=insightsNode('div',undefined,'analytics-chart-area');
+ const heading=insightsNode('div',undefined,'analytics-chart-heading');heading.append(insightsNode('h3',metric.label+' im Verlauf'));
+ const scope=insightsControls.source?'Gefilterte Quelle':model.selectedChannels.length===1?(model.selectedChannels[0].title||'Ausgewählter Kanal'):`${model.selectedChannels.length} ausgewählte Kanäle`;
+ heading.append(insightsNode('p',scope+' · '+(series.timezone?`${series.startDate} – ${series.endDate} · ${series.timezone}`:insightsControls.mode==='current'?'Aktuelle Gesamtzähler':insightsRanges[insightsControls.range]),'analytics-chart-scope'));area.append(heading);
+ if(series.state!=='ready'){
+  const empty=insightsEmpty(series.state==='source'?'Kein Tagesverlauf pro Streamer':series.state==='current'?'Hier erscheint dein zeitlicher Verlauf':series.state==='incompatible'?'Kanäle einzeln vergleichen':'Noch keine Tageswerte',series.reason);empty.className+=' analytics-chart-empty';
+  if(series.state==='current')empty.append(insightsLink('YouTube-Zeitraum ansehen →',insightsHref('overview',{mode:'analytics'}),'text-link','chart-show-analytics'));
+  else if(series.state==='source')empty.append(insightsLink('Gesamten Kanal ansehen →',insightsHref('overview',{source:''}),'text-link','chart-clear-source'));
+  area.append(empty);return area;
+ }
+ const geometry=insightsChartGeometry(series.points),wrapper=insightsNode('div',undefined,'analytics-chart');
+ const svg=insightsSvg('svg',{viewBox:'0 0 800 260',role:'img','aria-labelledby':'analytics-series-title analytics-series-description'});
+ svg.append(insightsSvg('title',{id:'analytics-series-title'},`${metric.label} pro Tag für ${scope}`),insightsSvg('desc',{id:'analytics-series-description'},`${series.measured} von ${series.points.length} Tagen erfasst. ${series.missing} Tage ohne vollständige Messung; die Linie wird an diesen Stellen unterbrochen. Zeitzone ${series.timezone}.`));
+ for(const proportion of [0,.5,1]){const value=geometry.maximum*proportion,y=geometry.bottom-proportion*(geometry.bottom-geometry.top),label=value.toLocaleString('de-DE',{notation:'compact',maximumFractionDigits:1});svg.append(insightsSvg('line',{x1:geometry.left,y1:y,x2:geometry.right,y2:y,class:'analytics-chart-axis'}),insightsSvg('text',{x:geometry.left-12,y:y+4,'text-anchor':'end',class:'analytics-chart-axis'},label))}
+ const tickIndexes=[...new Set([0,Math.round((series.points.length-1)/3),Math.round(2*(series.points.length-1)/3),series.points.length-1])];
+ for(const index of tickIndexes){const point=geometry.positions[index];svg.append(insightsSvg('text',{x:point.x,y:250,'text-anchor':index===0?'start':index===series.points.length-1?'end':'middle',class:'analytics-chart-axis'},point.day.slice(8,10)+'.'+point.day.slice(5,7)+'.'))}
+ svg.append(insightsSvg('path',{d:geometry.path,fill:'none',class:'analytics-chart-line'}));
+ // The connected path never bridges unavailable days. Isolated observations stay visible.
+ for(const segment of geometry.segments)for(const point of (segment.length<2?segment:segment.length<=90?segment:[segment[0],segment[segment.length-1]])){const dot=insightsSvg('circle',{cx:point.x,cy:point.y,r:3,class:'analytics-chart-point'});dot.append(insightsSvg('title',{},`${point.day}: ${insightsNumber(point.value,metric.decimals)} ${metric.unit}`));svg.append(dot)}
+ wrapper.append(svg);area.append(wrapper);
+ const footnote=insightsNode('p',`${series.measured} von ${series.points.length} Tagen mit vollständigem Messwert${series.missing?' · '+series.missing+' Datenlücken':''}. Datenstand: ${insightsTime(series.observedAt)}. YouTube-Tagesberichte können verzögert sein.`,'analytics-chart-footnote');area.append(footnote);
+ if(series.stale)area.append(insightsNode('p','Mindestens ein Bericht ist veraltet oder sein letzter Abruf ist fehlgeschlagen. Die Kurve zeigt den gespeicherten Stand.','insights-notice'));
+ const details=insightsNode('details',undefined,'analytics-chart-data');details.open=insightsChartDataOpen;details.ontoggle=()=>{insightsChartDataOpen=details.open};details.append(insightsNode('summary','Tageswerte als Tabelle'));
+ const scroll=insightsNode('div',undefined,'insights-table-scroll'),table=insightsNode('table',undefined,'analytics-daily-table'),head=insightsNode('thead'),row=insightsNode('tr');for(const text of ['Datum ('+series.timezone+')',metric.label]){const th=insightsNode('th',text);th.scope='col';row.append(th)}head.append(row);table.append(head);const body=insightsNode('tbody');for(const point of series.points){const tr=insightsNode('tr');tr.append(insightsNode('td',point.day),insightsNode('td',point.value===null?'Nicht verfügbar':insightsNumber(point.value,metric.decimals)));body.append(tr)}table.append(body);scroll.append(table);details.append(scroll);area.append(details);return area;
+}
+function insightsAnalyticsOverview(model) {
+ const panel=insightsNode('section',undefined,'analytics-overview'),metrics=insightsOverviewMetrics(model),selected=metrics.find(m=>m.id===insightsControls.metric)||metrics[0];
+ const scope=insightsControls.mode==='current'?'Erfasste Videos · Gesamtwerte':insightsControls.source?'Erfasste Videos dieser Quelle · Zeitraumwerte':'Kanalstatistiken · Zeitraumwerte';
+ panel.append(insightsHeading(scope,insightsControls.mode==='current'?`${model.count} bestätigte Veröffentlichungen in der Auswahl. Gesamtzähler dieser Videos, keine Aufrufe innerhalb des Zeitraums.`:insightsControls.source?'Abos sind direkt den Video-Watchpages zugeordnet, nicht alle gewonnenen Kanalabos.':'Der ganze ausgewählte Kanal, einschließlich Videos außerhalb von ClipMac.'));
+ const tabs=insightsNode('div',undefined,'analytics-metric-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Kennzahl für den Verlauf auswählen');
+ for(const metric of metrics){const button=insightsButton('',()=>{insightsControls.metric=metric.id;renderInsights(insightsLastState)},'metric-'+metric.id,'analytics-metric-tab');button.setAttribute('aria-pressed',String(selected.id===metric.id));button.append(insightsNode('span',metric.label,'analytics-metric-label'),insightsNode('strong',insightsNumber(metric.value,metric.decimals),'analytics-metric-value insights-kpi-value'),insightsNode('small',metric.note,'analytics-metric-note'));tabs.append(button)}panel.append(tabs,insightsChart(model,selected));return panel;
+}
+function insightsTopVideos(model) {
+ const panel=insightsNode('section',undefined,'insights-panel analytics-top-videos'),metric=insightsChartMetrics[insightsControls.metric]||insightsChartMetrics.views;
+ const values=video=>{const raw=insightsMetric(video,metric.key,insightsControls);return raw===null?null:raw*metric.scale};
+ const anyMetric=model.cohort.some(video=>values(video)!==null),sortValue=video=>anyMetric?values(video):insightsMetric(video,'views',insightsControls);
+ const rows=[...model.cohort].sort((a,b)=>(sortValue(b)??-1)-(sortValue(a)??-1)||(b.published_at||0)-(a.published_at||0)).slice(0,10);
+ const heading=insightsHeading('Deine Top-Videos',`Bekannte ClipMac-Videos in dieser Auswahl · sortiert nach ${anyMetric?metric.label:'Aufrufen'}${!anyMetric&&insightsControls.metric!=='views'?' (gewählte Kennzahl fehlt)':''}.`);heading.append(insightsLink('Alle Videos →',insightsControls.source?insightsHref('streamers',{streamer:insightsControls.source,source:''}):'#library','text-link','top-all-videos'));panel.append(heading);
+ if(!rows.length){panel.append(insightsEmpty('Noch keine veröffentlichten Videos in dieser Auswahl','Wähle einen anderen Zeitraum oder Kanal. Unveröffentlichte Clips findest du in der Videobibliothek.'));return panel}
+ const scroll=insightsNode('div',undefined,'insights-table-scroll');scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Top-Videos mit Kennzahlen, horizontal scrollbar');insightsFocus(scroll,'top-videos-scroll');
+ const table=insightsNode('table',undefined,'analytics-video-table');table.append(insightsNode('caption','Bekannte ClipMac-Videos mit individuellen YouTube-Kennzahlen','sr-only'));const head=insightsNode('thead'),header=insightsNode('tr');for(const label of ['#','Video',...Object.values(insightsChartMetrics).map(m=>m.label)]){const th=insightsNode('th',label);th.scope='col';header.append(th)}head.append(header);table.append(head);const body=insightsNode('tbody');
+ for(const [index,video] of rows.entries()){
+  const tr=insightsNode('tr');tr.dataset.videoId=video.id;tr.append(insightsNode('td',String(index+1),'analytics-video-rank'));
+  const cell=insightsNode('td'),title=insightsNode('div',undefined,'analytics-video-title'),job=(insightsLastState?.jobs||[]).find(j=>j.id===video.id),canPreview=Boolean(video.local_preview&&job?.result?.file&&typeof openPreview==='function');
+  const thumb=canPreview?insightsButton('',()=>openPreview(job),'top-preview-'+video.id,'analytics-video-thumb'):insightsNode('div',undefined,'analytics-video-thumb');if(canPreview)thumb.setAttribute('aria-label','Schnittvorschau: '+video.title);thumb.append(insightsNode('span',(video.streamer||video.title||'CM').slice(0,2).toUpperCase()));
+  const image=insightsThumbnail(video.thumbnail_url,Boolean(insightsLastState?.development||insightsLastState?.studio_fixture));if(image){const img=insightsNode('img');img.src=image;img.alt='';img.loading='lazy';img.width=176;img.height=100;img.onerror=()=>{img.hidden=true};thumb.append(img)}
+  const copy=insightsNode('div'),url=insightsYoutube(video);if(url){const link=insightsLink(video.title||'Clip ohne Titel',url,'analytics-video-name','top-youtube-'+video.id);link.target='_blank';link.rel='noopener noreferrer';copy.append(link)}else if(canPreview)copy.append(insightsButton(video.title||'Clip ohne Titel',()=>openPreview(job),'top-title-'+video.id,'analytics-video-name'));else copy.append(insightsNode('strong',video.title||'Clip ohne Titel','analytics-video-name'));
+  copy.append(insightsLink(video.streamer||model.sourceNames.get(insightsSource(video))||'Unbekannte Quelle',insightsHref('streamers',{streamer:insightsSource(video),source:''}),'analytics-video-meta','top-source-'+video.id));
+  if(video.stats?.availability==='not_public')copy.append(insightsNode('small','Nicht öffentlich'));title.append(thumb,copy);cell.append(title);tr.append(cell);
+  for(const [id,definition] of Object.entries(insightsChartMetrics)){const raw=insightsMetric(video,definition.key,insightsControls),value=raw===null?null:raw*definition.scale;const td=insightsNode('td',insightsNumber(value,definition.decimals),'analytics-video-number');if(id===insightsControls.metric)td.dataset.selected='true';if(value===null)td.setAttribute('aria-label',definition.label+': Nicht verfügbar');tr.append(td)}body.append(tr);
+ }table.append(body);scroll.append(table);panel.append(scroll,insightsNode('p',insightsControls.mode==='analytics'?'Einzelvideo-Abos stammen von den Video-Watchpages. Kanalgesamtwerte können weitere Videos und andere Aboquellen enthalten.':'Views und Likes sind die zuletzt erfassten Gesamtzähler dieser Videos. Wiedergabezeit und Abogewinne benötigen Analytics-Zeitraumdaten.','analytics-chart-footnote'));return panel;
+}
+function insightsCompactChannel(model) {
+ const panel=insightsNode('section',undefined,'analytics-channel-summary');panel.append(insightsNode('h2','Kanalübersicht'));
+ if(!model.selectedChannels.length){panel.append(insightsNode('p','Noch kein YouTube-Kanal verbunden.','insights-note'));return panel}
+ for(const channel of model.selectedChannels){const section=insightsNode('div',undefined,'analytics-channel-entry');section.append(insightsNode('h3',channel.title||channel.id||'Nicht zugeordnet'));const stats=channel.stats||{};
+  for(const [key,label] of [['subscribers','Abonnenten'],['views','Aufrufe seit Kanalstart'],['video_count','Videos im Kanal']]){const row=insightsNode('div',undefined,'analytics-channel-stat');row.append(insightsNode('span',label),insightsNode('strong',insightsNumber(stats[key])));section.append(row)}
+  section.append(insightsNode('small',`Kanalgesamtwerte · ${insightsTime(stats.observed_at)}`));if(stats.hidden_subscribers)section.append(insightsNode('small','Abonnentenzahl ausgeblendet.'));else section.append(insightsNode('small','YouTube kann Abonnentenzahlen runden.'));
+  if(stats.stale)section.append(insightsNode('small','Gespeicherter Stand ist veraltet.','insights-video-warning'));
+  const analytics=channel.analytics||{},codes=analytics.error_codes||{},errors=analytics.errors||{};
+  const disabledPeriod=Object.keys(codes).find(period=>codes[period]==='api_disabled');
+  const errorPeriod=errors[insightsControls.range]?insightsControls.range:Object.keys(errors).find(period=>errors[period]);
+  if(disabledPeriod||analytics.state==='api_disabled')section.append(insightsNode('p','Analytics-Verbindung gespeichert. Die YouTube Analytics API ist im Google-Projekt noch nicht aktiviert. Eine erneute Anmeldung behebt das nicht.','insights-notice'));
+  else if(!analytics.connected){section.append(insightsNode('p',analytics.message||'Analytics-Lesezugriff für Tageswerte, Wiedergabezeit und Abos fehlt.','insights-note'));const button=insightsButton('Analytics verbinden',()=>insightsConnect(channel.id),'side-connect-'+channel.id);button.disabled=!channel.connected||insightsAction.busy||Boolean(insightsLastState?.analytics_auth?.running||insightsLastState?.auth_running);section.append(button)}
+  else if(errorPeriod)section.append(insightsNode('p','Analytics-Verbindung gespeichert. Der letzte Berichtabruf ist fehlgeschlagen: '+errors[errorPeriod],'insights-notice'));
+  else section.append(insightsNode('small',analytics.periods?.[insightsControls.range]?'Analytics verbunden · Tagesberichte können verzögert sein.':'Analytics-Verbindung gespeichert. Für diesen Zeitraum liegt noch kein Bericht vor.'));
+  panel.append(section)
+ }
+ panel.append(insightsLink('Kanäle verwalten →','#channels','text-link','side-channels'));return panel;
+}
+function insightsDashboardErrors(model) {
+ const errors=[...new Set([model.data.refresh?.error,...model.selectedChannels.flatMap(channel=>[channel.stats?.error,channel.stats?.collection_error,insightsControls.mode==='analytics'?channel.analytics?.errors?.[insightsControls.range]:null,insightsControls.mode==='analytics'?channel.analytics?.periods?.[insightsControls.range]?.error:null])].filter(Boolean))];
+ if(!errors.length)return null;return insightsNode('p',errors.join(' '),'insights-notice analytics-errors');
+}
 function insightsDashboard(model) {
- const shell=insightsNode('div',undefined,'insights-shell');shell.append(insightsFilters(model,'insights-dashboard'),insightsNode('p',insightsPeriodNote(model),'insights-subtitle'),insightsActionMessage(),insightsKpis(model));
- const grid=insightsNode('div',undefined,'insights-grid');grid.append(insightsCompare(model),insightsCoverage(model));shell.append(grid,insightsRanking(model));if(insightsControls.mode==='analytics')shell.append(insightsAnalyticsPanel(model));shell.append(insightsChannelTotals(model));return shell;
+ const shell=insightsNode('div',undefined,'insights-shell analytics-dashboard');shell.append(insightsFilters(model,'insights-dashboard'),insightsActionMessage());const errors=insightsDashboardErrors(model);if(errors)shell.append(errors);
+ const workspace=insightsNode('div',undefined,'analytics-workspace'),main=insightsNode('div',undefined,'analytics-main'),side=insightsNode('aside',undefined,'analytics-side');
+ main.append(insightsAnalyticsOverview(model),insightsNode('p',insightsPeriodNote(model),'analytics-chart-footnote'),insightsTopVideos(model));side.append(insightsCompactChannel(model));
+ const freshness=insightsNode('section',undefined,'analytics-data-status');freshness.append(insightsNode('h3','Erfasste Videos'),insightsNode('strong',`${model.measured} von ${model.count} mit Aufrufmessung`),insightsNode('p',model.newest?'Letzte Messung: '+insightsTime(model.newest):'Noch keine Messung für diese Auswahl.'));
+ if(model.stale)freshness.append(insightsNode('small',`${model.stale} Video-Messwerte veraltet.`,'insights-video-warning'));side.append(freshness);workspace.append(main,side);shell.append(workspace);
+ const details=insightsNode('details',undefined,'analytics-details');details.open=insightsDashboardDetailsOpen;details.ontoggle=()=>{insightsDashboardDetailsOpen=details.open};details.append(insightsNode('summary','Quellen vergleichen & Datengrundlage ansehen'));
+ const grid=insightsNode('div',undefined,'insights-grid');grid.append(insightsCompare(model),insightsCoverage(model));details.append(grid,insightsRanking(model));if(insightsControls.mode==='analytics')details.append(insightsAnalyticsPanel(model));details.append(insightsChannelTotals(model));shell.append(details);return shell;
 }
 function insightsThumbnail(value,development) { if(development&&value==='/dev-thumbnail.svg')return value;try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null}catch{return null} }
 function insightsYoutube(video) { return typeof video.youtube_id==='string'&&/^[A-Za-z0-9_-]{11}$/.test(video.youtube_id)?'https://www.youtube.com/watch?v='+video.youtube_id:null; }

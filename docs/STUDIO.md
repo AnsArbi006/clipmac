@@ -1,5 +1,7 @@
 # ClipMac Studio: Konten und Veröffentlichungsübersicht
 
+CM-022 ergänzt die [Studio-Analyseansicht](STUDIO-ANALYTICS-LAYOUT.md). Automatik starten/pausieren ist unter „Betrieb“ erreichbar; der Statuslink im Kopf führt dorthin.
+
 CM-021 setzt Reichweite und Streamer-Vergleiche vor die Betriebsansicht. [Performance-Dashboard: Datendefinitionen, Analytics-Zugang und Abnahme](PERFORMANCE-DASHBOARD.md).
 
 Die neue Informationsarchitektur und Abnahme von CM-020 sind in [STUDIO-REWORK.md](STUDIO-REWORK.md) beschrieben. Die folgenden Betriebsregeln gelten weiterhin.

@@ -20,7 +20,7 @@ class Element {
  querySelector(selector){return this.querySelectorAll(selector)[0]||null}
  focus(){document.activeElement=this} setSelectionRange(start,end){this.selectionStart=start;this.selectionEnd=end}
 }
-document={body:new Element('body'),activeElement:null,createElement:tag=>new Element(tag),getElementById:id=>document.body.querySelector('#'+id)};document.activeElement=document.body;
+document={body:new Element('body'),activeElement:null,createElement:tag=>new Element(tag),createElementNS:(namespace,tag)=>{const node=new Element(tag);node.namespaceURI=namespace;return node},getElementById:id=>document.body.querySelector('#'+id)};document.activeElement=document.body;
 for(const id of ['insights-dashboard','insights-streamers']){const node=new Element('div');node.id=id;document.body.append(node)}
 const posts=[],previews=[],window={location:{hash:'#overview?range=all'}};
 const context={document,window,URL,URLSearchParams,post:async(path,data)=>{posts.push({path,data});return {}},openPreview:job=>previews.push(job.id)};
@@ -29,6 +29,7 @@ const run=code=>vm.runInContext(code,context),plain=value=>JSON.parse(JSON.strin
 const now=1800000000,day=86400;
 function video(id,streamer='papaplatte',views=100,extra={}){return {id,youtube_id:'abc12345_'+id.padStart(2,'0'),channel_id:'channel-a',title:'Clip '+id,streamer_login:streamer,streamer,source_kind:'twitch',created_at:now-day,published_at:now-3600,status:'published',local_preview:true,counts_toward_totals:true,stats:{availability:'public',views,likes:views===null?null:4,comments:1,observed_at:now-120,stale:false,ownership_verified:true},analytics:{},...extra}}
 function state(videos=[]){return {jobs:videos.map(v=>({id:v.id,clip:{title:v.title},result:{file:'/synthetic/'+v.id+'.mp4'}})),insights:{generated_at:now,refresh:{running:false,can_refresh:true},channels:[{id:'channel-a',title:'Kanal A',connected:true,stats:{views:999999,subscribers:5000,video_count:1000,observed_at:now},analytics:{connected:false,periods:{}}},{id:'channel-b',title:'Kanal B',connected:true,stats:{views:null,subscribers:null,video_count:null},analytics:{connected:false,periods:{}}}],streamers:[{id:'papaplatte',title:'Papaplatte'},{id:'ohnepixel',title:'ohnePixel'}],videos}}}
+function report(daily=[],extras={}){return {start_date:'2026-12-01',end_date:'2026-12-03',timezone:'America/Los_Angeles',observed_at:now,summary:{views:900,likes:12,estimatedMinutesWatched:120,subscribersGained:4},daily,...extras}}
 function model(s,changes={}){context.s=s;context.controls={channel:'',source:'',range:'all',mode:'current',...changes};return run('insightsModel(s,controls)')}
 function draw(s,hash){if(hash)window.location.hash=hash;context.s=s;run('renderInsights(s)')}
 const dashboard=()=>document.getElementById('insights-dashboard'),streamers=()=>document.getElementById('insights-streamers');
@@ -138,7 +139,8 @@ const s=state([video('a','papaplatte',100,{analytics:{'7':{views:7,likes:1,subsc
 s.insights.channels[0].analytics={connected:true,periods:{'7':{start_date:'2026-12-01',end_date:'2026-12-07',timezone:'America/Los_Angeles',summary:{views:900,subscribersGained:90},observed_at:now,coverage:{requested_videos:3,returned_videos:1,complete:false}}}};
 draw(s,'#overview?channel=channel-a&range=7&mode=analytics');
 const text=dashboard().textContent;assert.ok(text.includes('2026-12-01 bis 2026-12-07'));assert.ok(text.includes('America/Los_Angeles'));assert.ok(text.includes('Die Videoabdeckung ist unvollständig'));assert.ok(text.includes('Gesamtwerte seit Kanalstart'));assert.ok(text.includes('Watchpage-Zuordnung deckt nicht alle Kanalabos'));
-assert.equal(dashboard().querySelector('.insights-kpi-value').textContent,'7');
+assert.equal(dashboard().querySelector('.insights-kpi-value').textContent,'900'); // Whole-channel KPI matches whole-channel curve scope.
+assert.equal(dashboard().querySelector('.analytics-video-number').textContent,'7'); // The individual clip remains separate.
 """)
 
     def test_unknown_dates_and_unverified_legacy_values_are_explicit(self):
@@ -219,6 +221,94 @@ const select=dashboard().querySelector('select');assert.equal(select.children.fi
         self.run_js(r"""
 const item=video('a','papaplatte',42,{local_preview:false});draw(state([item]),'#streamers?streamer=papaplatte&range=all');
 const card=streamers().querySelector('.insights-video-card');assert.ok(card.textContent.includes('Lokale Schnittvorschau nicht vorhanden'));assert.ok(card.textContent.includes('Auf YouTube ansehen'));assert.ok(!card.querySelector('.insights-video-play'));
+""")
+
+    def test_default_channel_is_active_but_explicit_all_survives_links(self):
+        self.run_js(r"""
+const s=state([video('a'),video('b','ohnepixel',500,{channel_id:'channel-b'})]);s.insights.channels[1].active=true;
+draw(s,'#overview?range=all');assert.equal(run('insightsControls.channel'),'channel-b');assert.equal(run('insightsControls.mode'),'current');
+assert.equal(dashboard().querySelector('.insights-kpi-value').textContent,'500');
+draw(s,'#overview?channel=all&range=all');assert.equal(run('insightsControls.channel'),'');assert.equal(dashboard().querySelector('.insights-kpi-value').textContent,'600');
+assert.ok(run("insightsHref('streamers',{streamer:'ohnepixel'})").includes('channel=all'));
+assert.equal(posts.length,0);
+""")
+
+    def test_daily_series_preserves_real_zero_and_breaks_at_missing_days(self):
+        self.run_js(r"""
+const s=state([]);s.insights.channels[0].analytics={connected:true,periods:{'7':report([{day:'2026-12-01',views:0},{day:'2026-12-03',views:25}])}};
+const m=model(s,{channel:'channel-a',range:'7',mode:'analytics'});context.m=m;
+const series=run("insightsDailySeries(m,'views',controls)");assert.deepEqual(plain(series.points.map(p=>p.value)),[0,null,25]);assert.equal(series.measured,2);assert.equal(series.missing,1);
+context.points=series.points;const geometry=run('insightsChartGeometry(points)');assert.equal(geometry.segments.length,2);assert.equal((geometry.path.match(/M/g)||[]).length,2);assert.ok(!geometry.path.includes('L'));assert.ok(!/NaN|Infinity/.test(geometry.path));
+""")
+
+    def test_all_channel_daily_aggregation_requires_every_channel_each_day(self):
+        self.run_js(r"""
+const s=state([]);
+s.insights.channels[0].analytics={connected:true,periods:{'7':report([{day:'2026-12-01',views:10},{day:'2026-12-02',views:20},{day:'2026-12-03',views:0}])}};
+s.insights.channels[1].analytics={connected:true,periods:{'7':report([{day:'2026-12-01',views:5},{day:'2026-12-03',views:0}],{summary:{views:100}})}};
+context.m=model(s,{range:'7',mode:'analytics'});const series=run("insightsDailySeries(m,'views',controls)");assert.deepEqual(plain(series.points.map(p=>p.value)),[15,null,0]);
+assert.equal(run("insightsOverviewMetrics(m,controls).find(m=>m.id==='views').value"),1000);
+assert.equal(run("insightsOverviewMetrics(m,controls).find(m=>m.id==='likes').value"),null);
+""")
+
+    def test_incompatible_or_missing_reports_never_create_partial_channel_totals(self):
+        self.run_js(r"""
+const s=state([]);s.insights.channels[0].analytics={connected:true,periods:{all:report([{day:'2026-12-01',views:10}])}};
+s.insights.channels[1].analytics={connected:true,periods:{all:report([{day:'2026-12-01',views:99}],{start_date:'2026-11-01'})}};
+context.m=model(s,{range:'all',mode:'analytics'});assert.equal(run("insightsDailySeries(m,'views',controls).state"),'incompatible');assert.equal(run('insightsOverviewMetrics(m,controls)[0].value'),null);
+s.insights.channels[1].analytics.periods.all=report([],{timezone:'Europe/Berlin'});context.m=model(s,{range:'all',mode:'analytics'});assert.equal(run("insightsDailySeries(m,'views',controls).state"),'incompatible');
+delete s.insights.channels[1].analytics.periods.all;context.m=model(s,{range:'all',mode:'analytics'});assert.equal(run("insightsDailySeries(m,'views',controls).state"),'missing');assert.equal(run('insightsOverviewMetrics(m,controls)[0].value'),null);
+""")
+
+    def test_source_filter_and_current_counts_cannot_produce_daily_channel_curve(self):
+        self.run_js(r"""
+const s=state([video('a','papaplatte',123,{analytics:{'7':{views:13,likes:1,subscribersGained:2,estimatedMinutesWatched:30}}})]);s.insights.channels[0].analytics={connected:true,periods:{'7':report([{day:'2026-12-01',views:900}])}};
+context.m=model(s,{channel:'channel-a',range:'7',source:'papaplatte',mode:'analytics'});
+assert.equal(run("insightsDailySeries(m,'views',controls).state"),'source');assert.equal(run('insightsOverviewMetrics(m,controls)[0].value'),13);
+assert.equal(run("insightsOverviewMetrics(m,controls).find(m=>m.id==='watch_time').value"),.5);
+context.m=model(s,{channel:'channel-a',range:'7',mode:'current'});assert.equal(run("insightsDailySeries(m,'views',controls).state"),'current');assert.equal(run('insightsOverviewMetrics(m,controls)[0].value'),123);
+draw(s,'#overview?channel=channel-a&source=papaplatte&range=7&mode=analytics');assert.equal(dashboard().querySelector('svg'),null);assert.ok(dashboard().textContent.includes('Kein Tagesverlauf pro Streamer'));
+""")
+
+    def test_channel_summary_matches_curve_scope_and_video_rows_stay_individual(self):
+        self.run_js(r"""
+const s=state([video('a','papaplatte',90,{thumbnail_url:'https://example.test/clip.jpg',analytics:{'7':{views:7,likes:1,estimatedMinutesWatched:30,subscribersGained:1}}})]);s.insights.channels[0].analytics={connected:true,periods:{'7':report([{day:'2026-12-01',views:900,estimatedMinutesWatched:120,subscribersGained:4,likes:12}])}};
+draw(s,'#overview?channel=channel-a&range=7&mode=analytics');assert.equal(dashboard().querySelector('.analytics-metric-value').textContent,'900');
+const table=dashboard().querySelector('.analytics-video-table');assert.equal(table.querySelectorAll('.analytics-video-number')[0].textContent,'7');assert.ok(table.querySelector('img'));
+dashboard().querySelectorAll('button').find(b=>b.dataset.insightsFocus==='metric-watch_time').onclick();
+assert.equal(dashboard().querySelectorAll('.analytics-metric-value')[1].textContent,'2');assert.ok(dashboard().querySelector('svg').textContent.includes('Wiedergabezeit'));
+assert.equal(dashboard().querySelectorAll('.analytics-video-number')[1].textContent,'0,5');assert.equal(posts.length,0);
+""")
+
+    def test_svg_accessibility_and_stale_error_state_do_not_claim_realtime(self):
+        self.run_js(r"""
+const s=state([]);s.insights.channels[0].analytics={connected:true,periods:{'7':report([{day:'2026-12-01',views:10},{day:'2026-12-03',views:20}],{stale:true,error:'Letzter Abruf fehlgeschlagen.'})}};
+draw(s,'#overview?channel=channel-a&range=7&mode=analytics');const svg=dashboard().querySelector('svg');assert.ok(svg);assert.equal(svg.namespaceURI,'http://www.w3.org/2000/svg');assert.equal(svg.getAttribute('role'),'img');assert.equal(svg.getAttribute('viewBox'),'0 0 800 260');assert.ok(svg.querySelector('title'));assert.ok(svg.querySelector('desc').textContent.includes('1 Tage ohne vollständige Messung'));
+assert.ok(dashboard().textContent.includes('gespeicherten Stand'));assert.ok(dashboard().textContent.includes('Letzter Abruf fehlgeschlagen'));assert.ok(dashboard().textContent.includes('America/Los_Angeles'));assert.ok(!dashboard().textContent.includes('Echtzeit'));assert.ok(dashboard().querySelector('.analytics-daily-table').textContent.includes('Nicht verfügbar'));
+""")
+
+    def test_single_zero_point_and_invalid_daily_entries_have_safe_geometry(self):
+        self.run_js(r"""
+context.points=[{day:'2026-12-01',value:0}];let geometry=run('insightsChartGeometry(points)');assert.ok(!/NaN|Infinity/.test(geometry.path));assert.equal(geometry.positions[0].x,458);assert.equal(geometry.positions[0].y,222);
+context.points=[{day:'2026-12-01',value:undefined}];geometry=run('insightsChartGeometry(points)');assert.equal(geometry.path,'');
+const s=state([]);s.insights.channels[0].analytics={connected:true,periods:{'7':report([{day:'invalid',views:100},{day:'2026-11-30',views:90},{day:'2026-12-01',views:1},{day:'2026-12-01',views:2},{day:'2026-12-02',views:null},{day:'2026-12-03',views:0}])}};
+context.m=model(s,{channel:'channel-a',range:'7',mode:'analytics'});assert.deepEqual(plain(run("insightsDailySeries(m,'views',controls).points.map(p=>p.value)")),[null,null,0]);
+""")
+
+    def test_connected_but_disabled_analytics_is_not_mislabeled_as_normal_delay(self):
+        self.run_js(r"""
+const s=state([video('a')]);s.insights.channels[0].analytics={connected:true,periods:{},errors:{'28':'API nicht aktiviert.'},error_codes:{'28':'api_disabled'}};
+draw(s,'#overview?channel=channel-a&range=7');const side=dashboard().querySelector('.analytics-channel-summary');
+assert.ok(side.textContent.includes('API ist im Google-Projekt noch nicht aktiviert'));assert.ok(side.textContent.includes('Eine erneute Anmeldung behebt das nicht'));assert.ok(!side.textContent.includes('Tagesberichte können verzögert sein'));assert.equal(side.querySelector('button'),null);assert.equal(posts.length,0);
+s.insights.channels[0].analytics={connected:true,periods:{},errors:{'28':'Bericht vorübergehend nicht verfügbar.'},error_codes:{'28':'request_failed'}};draw(s);assert.ok(dashboard().querySelector('.analytics-channel-summary').textContent.includes('letzte Berichtabruf ist fehlgeschlagen'));
+""")
+
+    def test_metric_switch_preserves_focus_and_does_not_change_api_scope(self):
+        self.run_js(r"""
+const s=state([video('a')]);draw(s,'#overview?channel=channel-a&range=7');
+const button=dashboard().querySelectorAll('button').find(b=>b.dataset.insightsFocus==='metric-subscribers');button.focus();button.onclick();
+assert.equal(document.activeElement.dataset.insightsFocus,'metric-subscribers');assert.equal(document.activeElement.getAttribute('aria-pressed'),'true');assert.equal(window.location.hash,'#overview?channel=channel-a&range=7');assert.equal(posts.length,0);
+assert.equal(dashboard().querySelectorAll('.analytics-metric-value')[2].textContent,'—');assert.equal(dashboard().querySelector('svg'),null);
 """)
 
 

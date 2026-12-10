@@ -12,6 +12,8 @@ Lies zuerst [CODEX.md](CODEX.md), [README.md](README.md), den aktuellen Auftrag 
 
 ## Aktuelle Produktentscheidungen
 
+- CM-022: Nutzer möchte Gestaltung und Statistikansicht ähnlich YouTube Studio. Helle Studio-Navigation, große Analysefläche, Metrikumschaltung, echte vorhandene Tagesberichte und Top-Videos. Fehlende Daten nicht durch dekorative Trends ersetzen; keine Kanalzeitreihe als Streamerverlauf ausgeben. Automatiksteuerung unter Betrieb, Statuslink im Kopf. [Vertrag](docs/STUDIO-ANALYTICS-LAYOUT.md).
+
 - CM-021: Performance als Startseite, historische Streamer-Profile und separate Betriebsansicht. Kanalgesamtwerte, Summe bekannter Videos und Analytics-Zeiträume strikt unterscheiden. Aktuelle Zähler gefilterter Veröffentlichungskohorten sind keine Zeitraum-Views. Fehlende Daten nicht als null ausgeben. Analytics-Lesezugänge getrennt von Uploader-Tokens speichern; keine automatische Rechteerweiterung. [Vertrag und Abnahme](docs/PERFORMANCE-DASHBOARD.md).
 
 - CM-020: sieben getrennte Dashboard-Ansichten statt einer langen Sammelseite. Die Kanalauswahl in der Übersicht ist rein lesend; Kontoaktivierung und Profilaktivierung bleiben getrennt. Bestehende API-Sperren und Produktionsregeln erhalten. UI-/Testvertrag: [docs/STUDIO-REWORK.md](docs/STUDIO-REWORK.md). Frontenddateien können ohne Worker-Neustart bereitgestellt werden; keine Datenrücksetzung für einen Designwechsel.
