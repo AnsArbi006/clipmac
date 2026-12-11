@@ -244,6 +244,7 @@ class CorrectivePipelineTests(unittest.TestCase):
         self.patched("clipmac.quality.detect_scenes", return_value=[])
         self.patched("clipmac.quality.extract_frame", side_effect=lambda source, path, t: Path(path).write_bytes(b"frame"))
         self.analysis = self.patched("clipmac.quality.visual_quality.analyze_frame", return_value={"synthetic": True})
+        self.geometry = self.patched("clipmac.quality.section_layout", return_value=self.timeline[0])
         self.patched("clipmac.quality.build_timeline", return_value=self.timeline)
         self.placement = self.patched("clipmac.quality.choose_caption_position", return_value={"accepted": True, "center_y": 1390})
         self.patched("clipmac.quality.write_subtitles", return_value={"version": 3, "style": "kinetic-word", "bounds": []})
@@ -325,6 +326,16 @@ class CorrectivePipelineTests(unittest.TestCase):
             self.run_quality()
         self.inspect.assert_not_called()
         self.assertEqual(self.report()["state"], "held")
+
+    def test_impossible_source_is_held_without_scanning_all_later_frames(self):
+        from clipmac.quality_framing import FramingUncertain
+        self.geometry.side_effect=FramingUncertain('Main subject overlaps source webcam')
+        with self.assertRaises(quality.QualityHeld):
+            self.run_quality()
+        self.assertEqual(self.analysis.call_count, 2)
+        self.assertEqual([len(a['observations']) for a in self.report()['attempts']], [1,1])
+        self.render.assert_not_called()
+        self.inspect.assert_not_called()
 
     def test_elapsed_clip_budget_holds_before_inference(self):
         with patch('clipmac.quality.time.monotonic', side_effect=[100, 701]):

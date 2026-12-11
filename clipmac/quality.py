@@ -12,7 +12,7 @@ from pathlib import Path
 from . import media, visual_quality
 from .caption_quality import audit_transcript, compare_transcripts, choose_caption_position
 from .captions import write_subtitles
-from .quality_framing import build_timeline, FramingUncertain, contains
+from .quality_framing import build_timeline, section_layout, FramingUncertain, contains
 from .quality_gate import VERSION, sha256_file
 from .quality_pixels import inspect_pixels
 from .state import atomic_json
@@ -199,6 +199,10 @@ def process_quality(source, directory, clip, cfg, transcript, log):
                     observation=visual_quality.analyze_frame(path,context_for(clip,transcript,t),feedback=feedback)
                     record['observations'].append({**samples[i],'analysis':observation})
                     save()
+                    # Reject an impossible source composition before spending
+                    # the remaining budget on unrelated frame queries. Global
+                    # stabilization and caption placement still run below.
+                    section_layout(observation,width,height)
                 timeline=build_timeline(record['observations'],width,height,duration)
                 placement=choose_caption_position(timeline,width,height,transcript=transcript)
                 record['caption_placement']=placement
