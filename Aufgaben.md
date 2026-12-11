@@ -1,6 +1,6 @@
 # ClipMac – Arbeitsaufträge für die Weiterentwicklung
 
-Stand: 11.12.2026 (CM-024 In Arbeit; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
+Stand: 11.12.2026 (CM-024 Zur Prüfung, lokal bereitgestellt; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
 
 ## Verbindliche Entscheidungen
 
@@ -44,9 +44,9 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 | CM-021 | P1 | Performance-Dashboard und Streamer-Profile | L | CM-020 | Zur Prüfung |
 | CM-022 | P1 | Studio-Optik und Analytics-Aufbau | M | CM-021 | Zur Prüfung |
 | CM-023 | P1 | Geschützte Handyansicht und Veröffentlichungsstand | M | CM-022 | Zur Prüfung |
-| CM-024 | P0 | Automatische Quell-, Crop- und Untertitelprüfung vor Upload | L | CM-018, CM-019, CM-023 | In Arbeit |
+| CM-024 | P0 | Automatische Quell-, Crop- und Untertitelprüfung vor Upload | L | CM-018, CM-019, CM-023 | Zur Prüfung |
 
-**Aktueller Auftrag vom 10.12.2026: CM-024, richtige Facecam, sinnvollen Ausschnitt und plausible Untertitel für neue Clips automatisch prüfen und korrigieren. Branch `task/CM-024-automatic-quality`; noch nicht deployt. Vollständige reale Pipeline und finale Abnahme stehen aus.**
+**Aktueller Auftrag vom 10.12.2026: CM-024, richtige Facecam, sinnvollen Ausschnitt und plausible Untertitel für neue Clips automatisch prüfen und korrigieren. Branch `task/CM-024-automatic-quality`, [Draft-PR #16](https://github.com/AnsArbi006/clipmac/pull/16); am 11.12.2026 um 01:40 Berlin lokal bereitgestellt, frühe Geometrieprüfung um 01:54:10 nachgerüstet, kein Merge. Qualitäts-/Renderdurchlauf auf einem realen Clip und CI auf `9b8c135` bestanden; neuer Produktionsupload weiterhin offen.**
 
 Die einmalige Tagesausnahme vom 10.12.2026 ist abgelaufen. Am 11.12.2026 gelten höchstens zehn pro Tag, fünf je Quelle und drei pro Stunde. Qualitätsprüfung darf diese Grenzen nicht aufheben oder gelöschte/historische Aufträge reaktivieren.
 
@@ -356,19 +356,22 @@ CM-023-Abnahme: 408 Tests, acht bestehende Skips; GET-/Host-/Schreibsperren, fes
 
 ## CM-024 – Automatische Schnittprüfung vor Upload
 
-**Status:** In Arbeit, Branch `task/CM-024-automatic-quality`, noch nicht deployt. Vollständige reale Pipeline ohne Upload und finale Gesamtabnahme offen. [Technische Umsetzung und Grenzen](docs/AUTOMATIC-QUALITY.md).
+**Status:** Zur Prüfung, lokal bereitgestellt. [Draft-PR #16](https://github.com/AnsArbi006/clipmac/pull/16), Branch `task/CM-024-automatic-quality`, kein Merge. Deployment vom 11.12.2026, 01:40 Berlin; Automatik um 01:42 wieder aktiviert. [Technische Umsetzung, Abnahme und Rückweg](docs/AUTOMATIC-QUALITY.md).
 
 **Auftrag:** Neue Twitch-Clips mit 640 Pixel Facecam oben und 1280 Pixel Hauptinhalt unten erstellen. Kamera und Hauptmotiv korrekt zuordnen, wichtige Bildbereiche erhalten, plausible Wortuntertitel an einer freien Stelle platzieren, erkannte Fehler begrenzt korrigieren und unklare Ergebnisse vor Veröffentlichung halten.
 
-**Implementierter Entwicklungsstand:** Lokales `qwen3-vl:8b-instruct` analysiert Quellbilder; deterministische Geometrie berechnet Crops. Whisper-Konfidenzen und Zeitangaben werden geprüft; bei Bedarf höchstens eine zusätzliche lokale Transkription mit `medium`. Höchstens zwei Analyse-/Renderdurchläufe, Datei-Decoding und unabhängiger PIL-/NumPy-Pixelabgleich. Hashgebundene Freigabe in Engine, YouTube-Claim und TikTok-Übergabe. Animierte Stil-C-Untertitel bleiben; Kamera-Zoomimpulse sind im neuen Prüfpfad ausgeschaltet. Keine Trainingspipeline und kein externer KI-Dienst.
+**Implementierter Stand:** Lokales `qwen3-vl:8b-instruct` analysiert Quellbilder; deterministische Geometrie berechnet Crops und stabilisiert geometrisch zusammengehörige Kameraabschnitte. Whisper-Konfidenzen und Zeitangaben werden geprüft; bei Bedarf höchstens eine zusätzliche lokale Transkription mit `medium`. Zeitabhängig geprüfte Stil-C-Wortflächen mit möglichst wenigen Ankerwechseln; bei einem Szenenschnitt darf dasselbe Wortereignis lückenlos aufgeteilt werden. Text und ASR-Zeiten bleiben erhalten. Höchstens zwei Analyse-/Renderdurchläufe, Datei-Decoding und unabhängiger PIL-/NumPy-Pixelabgleich. Hashgebundene Freigabe in Engine, YouTube-Claim und TikTok-Übergabe. Kamera-Zoomimpulse sind im neuen Prüfpfad ausgeschaltet. Keine Trainingspipeline und kein externer KI-Dienst.
 
 **Prüfbefund:** Der VLM-Zweibildvergleich lieferte auf realen Beispielen unzuverlässige Aussagen und ist deshalb kein Freigabegate. Der Pixelabgleich akzeptierte 16 geprüfte richtige Quell-/Finalpaare zweier korrigierter Clips und lehnte 32 absichtlich falsche Ausschnitte ab. Er prüft die technische Crop-Umsetzung, nicht die semantische Eignung der gewählten Bereiche. Daraus keine allgemeine Genauigkeit oder verbesserte Reichweite ableiten.
 
+**Ergänzung 02:08 Berlin:** Endframe-/JPEG-Korrektur `9b8c135` lokal bereitgestellt. Reale erneute Pixelprüfung 17/17 bestanden. Zu große semantische Fokusboxen in Gesprächsszenen bleiben offen; zwei getestete Promptvarianten wurden wegen Rückschritten bei anderen Motiven verworfen.
+
+**Abnahme und Betrieb:** 570 Tests mit acht Umgebungsskips, keine Fehler; Veröffentlichungsscan über 144 Dateien bestanden. Reales 29,933-Sekunden-Video mit vorher lokal erzeugtem small-Transkript: 17 Quellbildprüfungen, 17 Pixelchecks, ein Qualitäts-/Renderdurchlauf in 225,2 Sekunden, 1080×1920-Ausgabe visuell geprüft. Stabile Facecam, passender Detroit-/RDR-Wechsel und wechselnder Textanker. Kein neuer Download, erneute ASR oder Testupload in diesem Durchlauf; bestehende Altersgrenze des Testclips blieb wirksam. 21 Dateien aus `c098a0b` lokal bereitgestellt; genau ein Hauptserver, SQLite erfolgreich geprüft und Fingerprints veröffentlichter Jobs, Uploadquittungen und Löschhistorie unverändert. Aktivierung nur für beauftragtes Clip-Profil samt Globalspiegel, andere Profile unverändert. Automatisches TikTok-Posten bleibt aus. Frühe Geometrieprüfung aus `5a549ab` um 01:54:10 Berlin bereitgestellt; Backup `runtime/code-backups/quality-early-hold-20261211-015410`. CI auf `9b8c135` bestanden. Bis zur Zwischenprüfung null neue Produktionsuploads; detailliert verglichene ASR-Fälle wegen mehrerer Unsicherheiten berechtigt gehalten, keine Schwellenänderung. Rückweg steht in CODEX.md.
+
 **Noch abzuarbeiten:**
 
-1. Pflichtproben an erkannten Szenengrenzen auch in der realen Gesamtabnahme bestätigen. Die Absicherung ist implementiert und synthetisch geprüft: mehr als 24 notwendige Proben führen zum Halten statt zum stillen Weglassen.
-2. Vollständigen realen Durchlauf einschließlich lokaler Modelle, Caption-Prüfung, Crops, Rendering, Pixelprüfung und Fehlerzuständen ohne Testupload abnehmen. Laufzeit und verbleibende Fehler dokumentieren.
-3. Finale Mock-/Regressionstests und Veröffentlichungsscan durchführen; Ergebnisse, Modellvoraussetzungen und Grenzen festhalten.
-4. Erst nach Abnahme kontrolliert sichern/deployen und ausschließlich das beauftragte Clip-Profil aktivieren. Default und übrige Profile bleiben aus. Offene Problemberichte, Zielbindung, Quittungen, Löschhistorie, Tages-/Quellen-/Stundenlimit und Sperren erhalten; keine gelöschten/historischen Jobs reaktivieren.
+1. Einen neuen Produktionsupload unter dem Qualitätsgate bis zum bestätigten Plattformstatus beobachten; keine historische Testveröffentlichung erzwingen.
+2. Spätere Änderungen erneut prüfen; der bestandene CI-Lauf auf `9b8c135` deckt nicht automatisch nachfolgende Änderungen ab. Die präzisierte ASR-Fehlermeldung wurde mit `9b8c135` bereitgestellt und ändert kein Gate.
+3. Unabhängiges Review, weitere verschiedenartige reale Qualitätsfälle und später gegebenenfalls Merge. Ein erfolgreicher Einzelclip beweist keine allgemeine Erkennungsquote oder garantierte Stundenleistung.
 
-Die Sonderfreigabe für bis zu zwei zusätzliche geprüfte Clips am 10.12.2026 ist abgelaufen und wird nicht auf den 11.12.2026 übertragen. Root ergänzt finale Abnahme, Deployment und Rückweg nach tatsächlicher Durchführung.
+Die Sonderfreigabe für bis zu zwei zusätzliche geprüfte Clips am 10.12.2026 wurde produktiv nicht aktiviert und ist abgelaufen. Zehn pro Tag, fünf je Quelle und drei pro Stunde bleiben verbindlich; keine historischen/gelöschten Jobs reaktivieren und keine Quittungen oder Sperren zurücksetzen.
