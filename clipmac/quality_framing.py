@@ -48,6 +48,18 @@ def candidates(bounds, focus, aspect, scales):
                 if contains(bounds,crop) and contains(crop,focus):yield crop
 
 
+def _inside_camera(panel, head, width, height):
+    # Detector boxes have fractional edges. Round the available panel outwards
+    # before choosing an even crop, otherwise ceil(origin) can falsely discard
+    # a valid crop or shave a head touching the panel's upper/left edge.
+    left=max(0,math.floor(panel['x']/2)*2)
+    top=max(0,math.floor(panel['y']/2)*2)
+    right=min(width//2*2,math.ceil((panel['x']+panel['w'])/2)*2)
+    bottom=min(height//2*2,math.ceil((panel['y']+panel['h'])/2)*2)
+    bounds={'x':left,'y':top,'w':right-left,'h':bottom-top}
+    return next(candidates(bounds,head,1080/640,[1]),None)
+
+
 def section_layout(observation, width, height):
     cam=observation['webcam']
     if cam['certainty']!='high' or cam['overlay'] is not True:
@@ -62,7 +74,7 @@ def section_layout(observation, width, height):
         camera=_covering_camera(panel,width,height)
         if not contains(camera,face):camera=None
     else:
-        camera=next(candidates(panel,face,1080/640,[1,.95,.9]),None)
+        camera=_inside_camera(panel,face,width,height)
         if camera is None and panel['w']<=width*.5 and panel['h']<=height*.65:
             # A tall inset (or a cutout classified as an inset) cannot preserve
             # a complete head by cropping inside its box. Expand into real
@@ -139,7 +151,9 @@ def stabilize_cameras(sections, observations, width, height):
     Original panel observations determine episodes, never already-fitted crop
     boxes. This is spatial grouping, not a claim about a person's identity.
     Main crops, time boundaries, faces and caption-protection regions are copied
-    unchanged. Only the camera rectangle is replaced by the episode envelope.
+    unchanged. Prefer the largest crop inside the rounded panel envelope that
+    contains every head; only genuinely too-tall heads require the old expanded
+    source crop. Extra panel/chat space is not itself required in the output.
     """
     if len(sections)!=len(observations):
         raise FramingUncertain('Kameraabschnitte und Bildbeobachtungen passen nicht zusammen.')
@@ -156,11 +170,14 @@ def stabilize_cameras(sections, observations, width, height):
         if (previous and _same_overlay_zone(previous['anchor'],panel)
                 and _small_overlay(enlarged,width,height)):
             previous['envelope']=enlarged
+            previous['head']=union([previous['head'],head])
             previous['indices'].append(index)
         else:
-            episodes.append({'anchor':panel,'envelope':union([panel,head]),'indices':[index]})
+            episodes.append({'anchor':panel,'envelope':union([panel,head]),'head':head,'indices':[index]})
     for episode in episodes:
-        camera=_covering_camera(episode['envelope'],width,height)
+        camera=_inside_camera(episode['envelope'],episode['head'],width,height)
+        if camera is None:
+            camera=_covering_camera(episode['envelope'],width,height)
         for index in episode['indices']:
             stable[index]['layout']['camera']=camera.copy()
     return stable

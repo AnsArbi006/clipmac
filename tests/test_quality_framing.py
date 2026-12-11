@@ -33,7 +33,6 @@ class FramingRegressionTests(unittest.TestCase):
                 section=section_layout(item,2560,1440)
                 camera=section['layout']['camera']
                 self.assertLessEqual(camera['y'],983.52)
-                self.assertTrue(contains(camera,pixels(item['webcam']['panel_bbox'],2560,1440)))
                 self.assertTrue(contains(camera,pixels(item['webcam']['face_bbox'],2560,1440)))
 
     def test_reaction_video_face_is_not_used_as_top_camera(self):
@@ -100,7 +99,7 @@ class FramingRegressionTests(unittest.TestCase):
         self.assertEqual(len(timeline), 1)
         self.assertFalse(camera_pulses_safe(timeline, 1000, 1000))
 
-    def test_noisy_panels_share_one_camera_containing_every_panel_and_head(self):
+    def test_noisy_panels_share_one_camera_containing_every_head(self):
         observations = [
             observation([0, 720, 240, 1000], [60, 740, 130, 920], [[500, 100, 650, 350]]),
             observation([0, 700, 245, 1000], [80, 710, 160, 940], [[500, 100, 650, 350]]),
@@ -111,10 +110,53 @@ class FramingRegressionTests(unittest.TestCase):
         camera = timeline[0]['layout']['camera']
         self.assertTrue(all(section['layout']['camera'] == camera for section in timeline))
         for item in observations:
-            for name in ('panel_bbox', 'face_bbox'):
-                self.assertTrue(contains(camera, pixels(item['webcam'][name], 2560, 1440)))
+            self.assertTrue(contains(camera, pixels(item['webcam']['face_bbox'], 2560, 1440)))
         self.assertTrue(contains({'x': 0, 'y': 0, 'w': 2560, 'h': 1440}, camera))
         self.assertEqual(samples, before)
+
+    def test_bonsai_fractional_panel_keeps_heads_without_browser_margin(self):
+        # Observed envelope at1920x960: panel1511.04,99.84,403.2,308.16;
+        # full head1536,99.84,282.24,212.16. Covering the entire tall panel
+        # used x1396/w524, adding white browser area despite a legal inset crop.
+        item=observation([787,104,997,425],[800,104,947,325],[[300,300,500,700]])
+        samples=[{'analysis':copy.deepcopy(item)} for _ in range(2)]
+        sections=[{'start':0,'end':1,'layout':{'content':{'x':10}},
+                   'protected_regions':[{'sentinel':'unchanged'}]},
+                  {'start':1,'end':2,'layout':{'content':{'x':20}},
+                   'protected_regions':[{'sentinel':'also unchanged'}]}]
+        before=copy.deepcopy(sections)
+        stable=stabilize_cameras(sections,samples,1920,960)
+        expected={'x':1510,'y':98,'w':404,'h':240}
+        for actual,original in zip(stable,before):
+            self.assertEqual(actual['layout']['camera'],expected)
+            self.assertTrue(contains(expected,pixels(item['webcam']['face_bbox'],1920,960),slack=0))
+            self.assertTrue(contains({'x':1510,'y':98,'w':406,'h':310},expected,slack=0))
+            del actual['layout']['camera']
+            self.assertEqual(actual,original)
+        self.assertEqual(sections,before)
+
+    def test_even_panel_rounding_preserves_fractional_head_edge(self):
+        item=observation([700.1,100.1,999.7,350.9],
+                         [710,100.1,991,250.1],[[100,400,300,700]])
+        section=section_layout(item,1000,1000)
+        stable=stabilize_cameras([section],[{'analysis':item}],1000,1000)
+        camera=stable[0]['layout']['camera']
+        self.assertEqual(camera,{'x':704,'y':100,'w':296,'h':176})
+        self.assertTrue(contains(camera,pixels(item['webcam']['face_bbox'],1000,1000),slack=0))
+        self.assertTrue(contains({'x':700,'y':100,'w':300,'h':252},camera,slack=0))
+        self.assertTrue(all(value%2==0 for value in camera.values()))
+
+    def test_tall_head_union_retains_covering_fallback(self):
+        items=[observation([700,100,900,450],[730,100,850,300],[[100,500,300,800]]),
+               observation([700,100,900,450],[730,250,850,450],[[100,500,300,800]])]
+        stable=stabilize_cameras([{'layout':{}} for _ in items],
+                                  [{'analysis':item} for item in items],1000,1000)
+        camera=stable[0]['layout']['camera']
+        self.assertEqual(camera,stable[1]['layout']['camera'])
+        self.assertGreater(camera['w'],200)
+        self.assertTrue(contains({'x':0,'y':0,'w':1000,'h':1000},camera))
+        for item in items:
+            self.assertTrue(contains(camera,pixels(item['webcam']['face_bbox'],1000,1000),slack=0))
 
     def test_main_change_does_not_move_camera_or_change_main_and_caption_regions(self):
         left = observation([0, 720, 240, 1000], [60, 740, 130, 920], [[185, 90, 305, 360]])
@@ -171,7 +213,7 @@ class FramingRegressionTests(unittest.TestCase):
                                    [{'analysis': item} for item in items], 2560, 1440)
         self.assertNotEqual(stable[0]['layout']['camera'], stable[1]['layout']['camera'])
         for section, item in zip(stable, items):
-            self.assertTrue(contains(section['layout']['camera'], pixels(item['webcam']['panel_bbox'], 2560, 1440)))
+            self.assertTrue(contains(section['layout']['camera'], pixels(item['webcam']['face_bbox'], 2560, 1440)))
 
 
 if __name__ == "__main__":

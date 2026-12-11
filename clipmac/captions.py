@@ -26,6 +26,7 @@ ACCENT = '&H00A0FFB6&'
 MIN_WORD_CS = 4  # At least one visible frame at the pipeline's 30 fps.
 MAX_CAPTION_SECONDS = 190  # The local clip pipeline's maximum input duration.
 MAX_TIMING_DRIFT = .25
+MAX_NUMERIC_JOIN_GAP = .08  # Within the existing 120ms word display tail.
 EMPHASIS_WORDS = frozenset({'nicht', 'nein', 'nie', 'niemals', 'wow', 'krass',
     'unfassbar', 'achtung', 'sorry', 'warum', 'wirklich', 'bro', 'budget'})
 
@@ -57,12 +58,46 @@ def font(size):
     return _load_font(str(FONT_PATH), size)
 
 
+def _join_numeric_fragments(words):
+    """Join only a timed integer + separator/digits pair for display.
+
+    This is whitespace normalization, not ASR correction or number inference.
+    No punctuation-only token, already formatted number, overlap or long pause
+    is joined. The original source tokens remain available as provenance.
+    """
+    result = []
+    i = 0
+    while i < len(words):
+        first = words[i]
+        if i + 1 < len(words):
+            second = words[i + 1]
+            gap = second['start'] - first['end']
+            if (re.fullmatch(r'[+-]?[0-9]+', first['word'])
+                    and re.fullmatch(r'[.,][0-9]+', second['word'])
+                    and -1e-8 <= gap <= MAX_NUMERIC_JOIN_GAP + 1e-8):
+                result.append({**first, 'word': first['word'] + second['word'],
+                    'end': second['end'],
+                    'source_start': min(first['source_start'], second['source_start']),
+                    'source_end': max(first['source_end'], second['source_end']),
+                    'timing_adjusted': first['timing_adjusted'] or second['timing_adjusted'],
+                    'numeric_parts': [{key: part[key] for key in
+                                       ('word', 'start', 'end', 'source_start', 'source_end')}
+                                      for part in (first, second)]})
+                i += 2
+                continue
+        result.append(first)
+        i += 1
+    return result
+
+
 def normalized_words(transcript):
     """Keep valid timed tokens, including zero/short tokens, without overlap.
 
     ASS uses centiseconds. Tokens shorter than 40ms borrow available preceding
     time, then extend forward if necessary; overlapping tokens are serialized.
     Such display-time repairs are reported, not claimed as new ASR alignment.
+    Adjacent numeric fragments share one display event over their combined
+    interval; the transcript and its ASR confidence values are never modified.
     Untimed segment text is never used to invent words or timestamps.
     """
     raw = []
@@ -87,6 +122,7 @@ def normalized_words(transcript):
             except (KeyError, ValueError, TypeError, OverflowError):
                 continue
     raw.sort(key=lambda w: w['start'])  # Stable order for shared ASR timestamps.
+    raw = _join_numeric_fragments(raw)
     result, previous_end = [], 0
     for i, w in enumerate(raw):
         start, end = round(w['start']*100), round(w['end']*100)
@@ -333,7 +369,8 @@ def write_subtitles(path, transcript, *, center_y=CENTER_Y, max_duration=None,
         events.append(f'Dialogue: 1,{ass_time(a)},{ass_time(b)},Caption,,0,0,0,,{{{tags}}}{p["text"]}')
         bounds.append({**p, 'start': a, 'end': b, 'word': word['word'],
             'source_start': word['source_start'], 'source_end': word['source_end'],
-            'timing_adjusted': word['timing_adjusted']})
+            'timing_adjusted': word['timing_adjusted'],
+            **({'numeric_parts': word['numeric_parts']} if 'numeric_parts' in word else {})})
     for group in groups(transcript):
         a,b = group[0]['start'],group[-1]['end']
         srt.append(f'{len(srt)+1}\n{stamp(a)} --> {stamp(b)}\n'+ ' '.join(w['word'] for w in group)+'\n')
@@ -360,5 +397,9 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
             'font': {'family': FONT_NAME, 'file': FONT_PATH.name, 'fallback': False},
             'timing_policy': 'centiseconds-min40ms-no-overlap',
             'timing_adjusted_words': sum(w['timing_adjusted'] for w in words),
+            'display_normalization': {'version': 1,
+                'policy': 'integer-plus-separator-digits-pair',
+                'max_join_gap_seconds': MAX_NUMERIC_JOIN_GAP,
+                'joined_numeric_words': sum('numeric_parts' in w for w in words)},
             'emphasis_policy': 'reaction-negation-numbers-long-words-punctuation-v1',
             'bounds_policy': 'animated-union-outline-shadow-v1'}
