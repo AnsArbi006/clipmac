@@ -6,6 +6,7 @@ or a guarantee of semantic quality between sampled frames.
 import copy
 import math
 import re
+import tempfile
 import time
 from pathlib import Path
 
@@ -32,7 +33,7 @@ def confidence_known(audit):
                for k in ('word_probability','no_speech_prob','avg_logprob','compression_ratio'))
 
 
-def sample_plan(duration, transcript, scene_times=()):
+def sample_plan(duration, transcript, scene_times=(), *, frame_count=None):
     """Keep every detected scene boundary; only optional probes may be thinned.
 
     The edited source and render use 30 fps. A scene's observation can be two
@@ -42,7 +43,17 @@ def sample_plan(duration, transcript, scene_times=()):
     if type(duration) not in (int, float) or not math.isfinite(duration) or not 1 <= duration <= 190:
         raise QualityHeld('Qualitätsprüfung: ungültige Cliplänge.')
     fps = 30
-    last_frame = math.ceil(duration * fps - 1e-6) - 1
+    # ffprobe durations have six decimal places: 734/30 is printed 24.466667.
+    # ceil() incorrectly treated that tiny rounding error as a 735th frame.
+    # Edited videos are CFR30; prefer a validated count, otherwise recover the
+    # nearest full frame count within half a frame from the rounded duration.
+    if frame_count is not None:
+        if (type(frame_count) is not int or frame_count<2
+                or abs(frame_count-duration*fps)>.5+1e-4):
+            raise QualityHeld('Qualitätsprüfung: Framezahl passt nicht zur 30-fps-Videodauer.')
+    else:
+        frame_count=math.floor(duration*fps+.5)
+    last_frame = frame_count - 1
     tail_frame = last_frame
     mandatory = {0: 'start', tail_frame: 'end'}
     for t in scene_times:
@@ -108,10 +119,28 @@ def extract_frame(source, path, t):
     # Six decimal places can round 1/30 s upward, skipping that frame. Seek
     # just before its exact PTS, then let ffmpeg return the first frame after it.
     seek = max(0, t - .000002)
-    media.run([media.binary('ffmpeg'),'-v','error','-nostdin','-y','-ss',f'{seek:.6f}',
-               '-i',source,'-frames:v','1','-vf',
-               "scale=w='min(960,iw)':h='min(960,ih)':force_original_aspect_ratio=decrease",
-               '-q:v','3',path], timeout=30)
+    from PIL import Image
+    path=Path(path)
+    # A successful ffmpeg exit can still mean zero frames at EOF. Never accept
+    # an old target file in that case; validate a fresh export before replacing.
+    with tempfile.NamedTemporaryFile(prefix=path.stem+'.',suffix='.jpg',dir=path.parent,delete=False) as handle:
+        temporary=Path(handle.name)
+    try:
+        media.run([media.binary('ffmpeg'),'-v','error','-nostdin','-y','-ss',f'{seek:.6f}',
+                   '-i',source,'-frames:v','1','-vf',
+                   "scale=w='min(960,iw)':h='min(960,ih)':force_original_aspect_ratio=decrease:out_range=full,format=yuvj420p",
+                   '-c:v','mjpeg','-pix_fmt','yuvj420p','-color_range','pc','-threads:v','1',
+                   '-q:v','3',temporary], timeout=30)
+        try:
+            with Image.open(temporary) as image:
+                if image.format!='JPEG' or min(image.size)<2 or max(image.size)>960:
+                    raise ValueError('Ungültiges Prüfbild.')
+                image.load()
+        except (OSError,ValueError) as exc:
+            raise QualityHeld('Qualitätsprüfung: Bildexport lieferte kein gültiges neues JPEG für den Prüfzeitpunkt.') from exc
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def detect_scenes(source):
@@ -135,7 +164,7 @@ def checked_transcript(source, transcript, cfg, directory, duration, log):
     atomic_json(directory/'transcript-audit.json',evidence)
     selected={'primary':transcript,'secondary':secondary}.get(comparison['recommended'])
     if selected is None:
-        raise QualityHeld('Qualitätsprüfung: Worterkennungen widersprechen sich; Untertitel müssen geprüft werden.')
+        raise QualityHeld('Qualitätsprüfung: Untertitel bleiben nach zweitem Sprachmodell unsicher; keine ausreichend verlässliche Fassung.')
     selected_audit=primary if selected is transcript else secondary_audit
     if not selected_audit['accepted'] or selected_audit['retry_recommended'] or not confidence_known(selected_audit):
         raise QualityHeld('Qualitätsprüfung: Untertitel bleiben nach zweitem Sprachmodell unsicher.')
@@ -180,7 +209,11 @@ def process_quality(source, directory, clip, cfg, transcript, log):
         video_duration=float(video.get('duration') or duration)
         if not math.isfinite(video_duration) or video_duration<=0:
             raise QualityHeld('Qualitätsprüfung: ungültige Videospurdauer.')
-        samples=sample_plan(min(duration,video_duration),transcript,detect_scenes(source))
+        count=video.get('nb_frames')
+        frame_count=None
+        if type(count) is int or (isinstance(count,str) and re.fullmatch(r'[0-9]+',count)):
+            frame_count=int(count)
+        samples=sample_plan(min(duration,video_duration),transcript,detect_scenes(source),frame_count=frame_count)
         times=[sample['time'] for sample in samples]
         report['sample_times']=times
         report['sample_plan']=samples

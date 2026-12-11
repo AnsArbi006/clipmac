@@ -1,7 +1,9 @@
 """Scene-boundary regressions; synthetic observations, no models or accounts."""
 import copy
 import math
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from clipmac.quality import QualityHeld, extract_frame, sample_plan, sample_times
@@ -55,9 +57,13 @@ class SceneSamplingTests(unittest.TestCase):
                 sample_plan(18, {'segments': []}, [value])
 
     def test_extraction_seeks_just_before_quantized_frame(self):
-        with patch('clipmac.quality.media.binary', return_value='ffmpeg'), \
-                patch('clipmac.quality.media.run') as run:
-            extract_frame('source.mp4', 'frame.jpg', 194 / 30)
+        from PIL import Image
+        def export(args, **kwargs):
+            Image.new('RGB', (16, 16)).save(Path(args[-1]), format='JPEG')
+        with tempfile.TemporaryDirectory() as directory, \
+                patch('clipmac.quality.media.binary', return_value='ffmpeg'), \
+                patch('clipmac.quality.media.run', side_effect=export) as run:
+            extract_frame('source.mp4', Path(directory) / 'frame.jpg', 194 / 30)
         args = run.call_args.args[0]
         seek = float(args[args.index('-ss') + 1])
         self.assertLess(seek, 194 / 30)
