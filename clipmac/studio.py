@@ -2,6 +2,7 @@
 import time
 from .content_policy import rejection_reason, facecam_reason
 from .daily_limit import day_window
+from .quality_gate import rejection_reason as quality_reason
 
 
 def build_plan(state, account_state, now=None):
@@ -79,6 +80,8 @@ def build_plan(state, account_state, now=None):
             reason = 'Zeit folgt nach erfolgreichem Schnitt und Prüfung'
         elif not (job['clip'].get('source_kind') == 'manual_import' and job['result'].get('imported_final') is True) and facecam_reason(job['result'].get('render'),cfg):
             reason = 'Facecam-Prüfung erforderlich'
+        elif quality_reason(job['clip'],job['result'],cfg):
+            reason = 'Automatische Schnittprüfung steht noch aus oder hält diesen Clip zurück'
         else:
             # Each source can use the current window independently. An exhausted
             # source must not push another source's free slots into tomorrow.
@@ -94,7 +97,11 @@ def build_plan(state, account_state, now=None):
                 # A deferred clip must not pull the following pack back into today.
                 while True:
                     _, reset_at, day = day_window(estimate)
-                    if daily_limit and day_counts.get(day, ongoing_reserved) >= daily_limit:
+                    from .daily_limit import active_exception
+                    effective_daily = daily_limit
+                    if daily_limit and day != day_window(now)[2]:
+                        effective_daily = min(100,daily.get('base_limit',daily_limit)+active_exception(cfg,day)[0])
+                    if effective_daily and day_counts.get(day, ongoing_reserved) >= effective_daily:
                         estimate = reset_at
                         daily_delayed = True
                         continue

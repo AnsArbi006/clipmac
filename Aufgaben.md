@@ -1,6 +1,15 @@
 # ClipMac – Arbeitsaufträge für die Weiterentwicklung
 
-Stand: 10.12.2026 (CM-020 ergänzt; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
+## Aktueller Abnahmestand: zwei Einzeluploads, Automatik pausiert
+
+Stand 11.12.2026: **Die allgemeine Veröffentlichungsautomatik bleibt pausiert.** Ein Wasser-Clip bestand 15 technische Pixelprüfungen, fiel aber bei der visuellen Abnahme durch: zu großer Kameracrop mit Browser-/Chatfläche und übersehene eingebrannte Quelluntertitel führten zu doppeltem Text. Dieser belegte falsche positive Qualitätsbefund bleibt durch einen offenen Problembericht gesperrt. Die technische Umsetzung ist noch keine zuverlässige autonome Schnittfreigabe.
+
+Der neuere ausdrückliche Einzelauftrag ist veröffentlicht: **genau zwei YouTube-Shorts, einer von Papaplatte und einer von ohnePixel**. Beide wurden nach aktueller Quellen-/Altersprüfung, bestandenem Qualitätsbeleg und unabhängiger visueller Kontrolle gezielt hochgeladen. Die YouTube-API bestätigt für beide das richtige Zielkonto, öffentliche Sichtbarkeit und abgeschlossene Verarbeitung (`uploadStatus=processed`, `processingStatus=succeeded`). Die Korrektur des Papaplatte-Ausschnitts und der Zahlendarstellung bestand vor dem Upload acht Quell- und acht Pixelprüfungen in 125,36 Sekunden sowie die erneute Sichtprüfung. Lokal zählen heute zwei Veröffentlichungen, eine je Quelle, mit acht verbleibenden Tagesplätzen und ohne offene Reservierungen. Dieser betreute Einzelauftrag ist kein Nachweis einer zuverlässigen autonomen Gesamtkette. Die allgemeine Automatik bleibt pausiert; Tages-, Quellen- und Stundenbudgets bleiben unverändert.
+
+Seit 11.12.2026, 05:13:32 Berlin, sind die gezielten Korrekturen aus `ee23f80` bereitgestellt: Kameracrops bevorzugen Platz innerhalb der Panelgrenzen, und zusammengehörige Zahlfragmente werden gemeinsam angezeigt. 597 Tests mit acht Umgebungsskips bestanden; Veröffentlichungsscan über 145 Dateien sauber. Beide GitHub-CI-Läufe für `ee23f80` sind erfolgreich abgeschlossen. Ein anderer, zuvor erprobter Framing-Entwurf mit einem Failure und fünf Errors in 16 Tests wurde separat gesichert und **nicht bereitgestellt**. Die datierten Betriebsangaben weiter unten sind Historie und kein Nachweis einer laufenden allgemeinen Veröffentlichungsautomatik.
+
+
+Stand: 11.12.2026 (CM-024 Zur Prüfung, lokal bereitgestellt; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
 
 ## Verbindliche Entscheidungen
 
@@ -44,8 +53,11 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 | CM-021 | P1 | Performance-Dashboard und Streamer-Profile | L | CM-020 | Zur Prüfung |
 | CM-022 | P1 | Studio-Optik und Analytics-Aufbau | M | CM-021 | Zur Prüfung |
 | CM-023 | P1 | Geschützte Handyansicht und Veröffentlichungsstand | M | CM-022 | Zur Prüfung |
+| CM-024 | P0 | Automatische Quell-, Crop- und Untertitelprüfung vor Upload | L | CM-018, CM-019, CM-023 | Zur Prüfung |
 
-**Aktueller Auftrag vom 10.12.2026: CM-023, Veröffentlichungsstand prüfen und geschützten Handy-Zugang ohne VPN ergänzen.**
+**Aktueller Auftrag vom 10.12.2026: CM-024, richtige Facecam, sinnvollen Ausschnitt und plausible Untertitel für neue Clips automatisch prüfen und korrigieren. Branch `task/CM-024-automatic-quality`, [Draft-PR #16](https://github.com/AnsArbi006/clipmac/pull/16); am 11.12.2026 um 01:40 Berlin lokal bereitgestellt, frühe Geometrieprüfung um 01:54:10 nachgerüstet, kein Merge. Qualitäts-/Renderdurchlauf und CI auf `e599536` bestanden; zwei später separat beauftragte Einzeluploads sind mit richtigem Zielkonto und öffentlicher Sichtbarkeit bestätigt. Allgemeine Automatik bleibt nach belegter semantischer Fehlfreigabe pausiert; aktueller Einzelauftrag siehe oben.**
+
+Die einmalige Tagesausnahme vom 10.12.2026 ist abgelaufen. Am 11.12.2026 gelten höchstens zehn pro Tag, fünf je Quelle und drei pro Stunde. Qualitätsprüfung darf diese Grenzen nicht aufheben oder gelöschte/historische Aufträge reaktivieren.
 
 CM-020: getrennte Ansichten, kanalbezogene Tagesbudgets und konkrete Wartegründe, große Videovorschauen, verständliche Filter, fokuserhaltende Bedienung und Desktop-/Mobilprüfung. Bestehende Konten-, Import-, Feedback-, TikTok- und Telegramfunktionen erhalten. Keine geänderten Uploadlimits, keine neue KI-Pipeline, keine produktiven Testaktionen. Details: [Studio-Rework](docs/STUDIO-REWORK.md).
 
@@ -349,3 +361,30 @@ CM-022-Abnahme: 373 Tests, acht bestehende Skips; JavaScript-/Diff-Prüfung saub
 **Grenzen:** Keine allgemeine Fernverwaltung, keine neue Uploadpipeline. Hauptserver bleibt lokal; ein separater Observer übergibt nur ausgewählte Felder über einen E-Mail-geschützten Cloudflare-Tunnel. Keine Konto-/OAuth-/Datei-/Pairingrouten. Erste Adresse ist temporär; eine feste Domain ist nicht eingerichtet. [Vertrag und Abnahme](docs/MOBILE-ACCESS.md).
 
 CM-023-Abnahme: 408 Tests, acht bestehende Skips; GET-/Host-/Schreibsperren, feste Assets, reduzierte echte Statusdaten und externe E-Mail-Anmeldesperre geprüft. Hauptserver und Konten-/Quittungsdaten erhalten. Erfolgreicher Login am Handy, aktuelle visuelle Browserabnahme und dauerhaft feste Domain bleiben offen.
+
+
+## CM-024 – Automatische Schnittprüfung vor Upload
+
+**Status:** Zur Prüfung, lokal bereitgestellt. [Draft-PR #16](https://github.com/AnsArbi006/clipmac/pull/16), Branch `task/CM-024-automatic-quality`, kein Merge. Deployment vom 11.12.2026, 01:40 Berlin; Automatik um 01:42 wieder aktiviert. [Technische Umsetzung, Abnahme und Rückweg](docs/AUTOMATIC-QUALITY.md).
+
+**Auftrag:** Neue Twitch-Clips mit 640 Pixel Facecam oben und 1280 Pixel Hauptinhalt unten erstellen. Kamera und Hauptmotiv korrekt zuordnen, wichtige Bildbereiche erhalten, plausible Wortuntertitel an einer freien Stelle platzieren, erkannte Fehler begrenzt korrigieren und unklare Ergebnisse vor Veröffentlichung halten.
+
+**Implementierter Stand:** Lokales `qwen3-vl:8b-instruct` analysiert Quellbilder; deterministische Geometrie berechnet Crops und stabilisiert geometrisch zusammengehörige Kameraabschnitte. Whisper-Konfidenzen und Zeitangaben werden geprüft; bei Bedarf höchstens eine zusätzliche lokale Transkription mit `medium`. Zeitabhängig geprüfte Stil-C-Wortflächen mit möglichst wenigen Ankerwechseln; bei einem Szenenschnitt darf dasselbe Wortereignis lückenlos aufgeteilt werden. Text und ASR-Zeiten bleiben erhalten. Höchstens zwei Analyse-/Renderdurchläufe, Datei-Decoding und unabhängiger PIL-/NumPy-Pixelabgleich. Hashgebundene Freigabe in Engine, YouTube-Claim und TikTok-Übergabe. Kamera-Zoomimpulse sind im neuen Prüfpfad ausgeschaltet. Keine Trainingspipeline und kein externer KI-Dienst.
+
+**Prüfbefund:** Der VLM-Zweibildvergleich lieferte auf realen Beispielen unzuverlässige Aussagen und ist deshalb kein Freigabegate. Der Pixelabgleich akzeptierte 16 geprüfte richtige Quell-/Finalpaare zweier korrigierter Clips und lehnte 32 absichtlich falsche Ausschnitte ab. Er prüft die technische Crop-Umsetzung, nicht die semantische Eignung der gewählten Bereiche. Daraus keine allgemeine Genauigkeit oder verbesserte Reichweite ableiten.
+
+**Ergänzung 02:08 Berlin:** Endframe-/JPEG-Korrektur `9b8c135` lokal bereitgestellt. Reale erneute Pixelprüfung 17/17 bestanden. Zu große semantische Fokusboxen in Gesprächsszenen bleiben offen; zwei getestete Promptvarianten wurden wegen Rückschritten bei anderen Motiven verworfen.
+
+**Ergänzung 02:26 Berlin:** `e599536` lokal bereitgestellt: sichere Caption-Anker auf freiem statischem Kamerahintergrund bei unverändertem Kopf-/Hauptschutz und unabhängiger Kopfprüfung im Pixelgate. Ein konkreter neuer, unveröffentlichter Job wird nach Platzierungskorrektur frisch geprüft; keine pauschalen Resets.
+
+**Abnahme und Betrieb:** 586 Tests mit acht Umgebungsskips, keine Fehler; Veröffentlichungsscan über 144 Dateien bestanden. Reales 29,933-Sekunden-Video mit vorher lokal erzeugtem small-Transkript: 17 Quellbildprüfungen, 17 Pixelchecks, ein Qualitäts-/Renderdurchlauf in 225,2 Sekunden, 1080×1920-Ausgabe visuell geprüft. Stabile Facecam, passender Detroit-/RDR-Wechsel und wechselnder Textanker. Kein neuer Download, erneute ASR oder Testupload in diesem Durchlauf; bestehende Altersgrenze des Testclips blieb wirksam. 21 Dateien aus `c098a0b` lokal bereitgestellt; genau ein Hauptserver, SQLite erfolgreich geprüft und Fingerprints veröffentlichter Jobs, Uploadquittungen und Löschhistorie unverändert. Aktivierung nur für beauftragtes Clip-Profil samt Globalspiegel, andere Profile unverändert. Automatisches TikTok-Posten bleibt aus. Frühe Geometrieprüfung aus `5a549ab` um 01:54:10 Berlin bereitgestellt; Backup `runtime/code-backups/quality-early-hold-20261211-015410`. CI auf `e599536` bestanden. Bis zur Zwischenprüfung null neue Produktionsuploads; detailliert verglichene ASR-Fälle wegen mehrerer Unsicherheiten berechtigt gehalten, keine Schwellenänderung. Rückweg steht in CODEX.md.
+
+**Ergänzung 05:13:32 Berlin:** `ee23f80` stellt ausschließlich `clipmac/quality_framing.py` und `clipmac/captions.py` bereit; Sicherung `runtime/code-backups/selected-quality-fix-20261211-051332`. `_inside_camera` rundet Panelgrenzen nach außen und bevorzugt den größten darin liegenden Crop, der sämtliche beobachteten Köpfe enthält. Der bisherige erweiterte Crop bleibt als Fallback erhalten; dies ist keine allgemeine semantische Absicherung. `_join_numeric_fragments` vereinigt nur eine Ganzzahl mit unmittelbar folgendem Punkt-/Komma-Ziffernfragment bei höchstens 80 Millisekunden Abstand für die Anzeige, etwa „350“ + „.000“ zu „350.000“. ASR-Text, Konfidenzen und Ursprungstokens bleiben erhalten; `display_normalization.version=1` und `numeric_parts` belegen die Anzeigeänderung. 597 Tests in 11,843 Sekunden mit acht Skips bestanden; Veröffentlichungsscan über 145 Dateien sauber. Nach Bereitstellung genau ein pausierter Hauptserver, SQLite-Prüfung erfolgreich und Fingerprints aller Jobzeilen, Uploadquittungen sowie Löschhistorie unverändert. Der frische Papaplatte-Qualitätslauf und die erneute unabhängige Sichtprüfung sind inzwischen bestanden. Der spätere gezielte Upload um 05:16:27 Berlin ist durch die YouTube-API als öffentlich und fertig verarbeitet auf dem richtigen Zielkanal bestätigt.
+
+**Noch abzuarbeiten:**
+
+1. Den bestätigten Abschluss des Zwei-Clip-Einzelauftrags erhalten: beide Videos sind öffentlich und fertig verarbeitet auf dem richtigen Zielkonto. Keine weiteren Uploads aus diesem Einzelauftrag ableiten; die allgemeine Automatik bleibt wegen der offenen semantischen Qualitätslücke pausiert.
+2. Den bestandenen frischen Produktionsrender und die unabhängige Sichtprüfung der minimalen Korrektur aus `ee23f80` dokumentiert erhalten. 597 lokale Tests/acht Skips sowie beide CI-Läufe für diesen Commit sind bestanden. Der andere ursprüngliche Framing-Entwurf mit 16 Tests, einem Failure und fünf Errors bleibt separat gesichert und unbereitgestellt; er wurde nicht durch bloße Testanpassung freigegeben.
+3. Den offenen Wasser-Problembericht erhalten, semantisch falsche Kamerawahl und doppelte Quelluntertitel unabhängig absichern. Erst nach weiteren verschiedenartigen realen Qualitätsfällen die autonome Gesamtkette bewerten; unabhängiges Review und später gegebenenfalls Merge. Ein erfolgreicher Einzelclip beweist keine allgemeine Erkennungsquote oder garantierte Stundenleistung.
+
+Die Sonderfreigabe für bis zu zwei zusätzliche geprüfte Clips am 10.12.2026 wurde produktiv nicht aktiviert und ist abgelaufen. Zehn pro Tag, fünf je Quelle und drei pro Stunde bleiben verbindlich; keine historischen/gelöschten Jobs reaktivieren und keine Quittungen oder Sperren zurücksetzen.

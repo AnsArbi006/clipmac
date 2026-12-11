@@ -18,9 +18,11 @@ FIELDS = {
     'require_split_facecam', 'description_template', 'made_for_kids', 'content_type',
     'auto_expand_lookback', 'max_lookback_hours', 'daily_publish_limit',
     'streamer_daily_limits', 'streamer_languages',
+    'automatic_quality', 'daily_publish_exception',
 }
 PROFILE_DEFAULTS = {'auto_expand_lookback': False, 'max_lookback_hours': 720, 'daily_publish_limit': 10,
-                    'streamer_daily_limits': {}, 'streamer_languages': {}}
+                    'streamer_daily_limits': {}, 'streamer_languages': {},
+                    'automatic_quality': False, 'daily_publish_exception': {}}
 
 
 def _read():
@@ -50,6 +52,7 @@ def _seed():
         value.update(channel_id=channel_id, enabled=initial, description_template='',
                      made_for_kids=False, content_type='clips')
         if not initial:
+            value['daily_publish_exception'] = {}
             value['streamers'] = []
             value['streamer_daily_limits'] = {}
             value['streamer_languages'] = {}
@@ -75,7 +78,7 @@ def _validate(changes):
     if not isinstance(changes, dict) or not changes.keys() <= FIELDS:
         raise ValueError('Unbekanntes Profilfeld.')
     result = deepcopy(changes)
-    for key in {'enabled', 'publish_enabled', 'facecam', 'require_split_facecam', 'made_for_kids', 'auto_expand_lookback'} & changes.keys():
+    for key in {'enabled', 'publish_enabled', 'facecam', 'require_split_facecam', 'made_for_kids', 'auto_expand_lookback', 'automatic_quality'} & changes.keys():
         if type(changes[key]) is not bool:
             raise ValueError(f'{key}: Bitte Ja oder Nein auswählen.')
     for key, low, high in [('lookback_hours',1,720), ('max_lookback_hours',1,720), ('top_per_streamer',1,20),
@@ -91,6 +94,11 @@ def _validate(changes):
         result['streamers'] = list(dict.fromkeys(n.strip().lower() for n in names))
         if any(not re.fullmatch(r'[a-z0-9_]{3,25}',n) for n in result['streamers']):
             raise ValueError('Ungültiger Twitch-Kanalname.')
+    if 'daily_publish_exception' in changes and changes['daily_publish_exception'] != {}:
+        from .daily_limit import active_exception
+        value=changes['daily_publish_exception']
+        if not isinstance(value,dict) or not active_exception({'daily_publish_exception':value},value.get('date'))[0]:
+            raise ValueError('Tagesausnahme braucht ein gültiges Datum YYYY-MM-DD und 1–10 zusätzliche Plätze.')
     if 'selection_scope' in changes and changes['selection_scope'] not in {'global','per_streamer'}:
         raise ValueError('Ungültige Clip-Auswahl.')
     for field in ('streamer_daily_limits', 'streamer_languages'):

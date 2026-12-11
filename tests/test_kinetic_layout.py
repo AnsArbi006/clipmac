@@ -18,6 +18,16 @@ PORTRAIT = {'mode': 'portrait', 'camera_height': 0, 'camera': None,
 
 
 class KineticLayoutTests(unittest.TestCase):
+    def test_quality_timeline_uses_shared_frame_indices_without_camera_pulses(self):
+        boundary = 182 / 30
+        timeline = [{'start': 0, 'end': boundary, 'layout': SPLIT},
+                    {'start': boundary, 'end': 8, 'layout': SPLIT}]
+        graph = ';'.join(timeline_filter_graph(timeline, frame_exact=True))
+        self.assertIn('fps=30:start_time=0', graph)
+        self.assertIn('trim=start_frame=0:end_frame=182', graph)
+        self.assertIn('trim=start_frame=182:end_frame=240', graph)
+        self.assertNotIn('zoompan', graph)
+
     def test_no_pulses_keeps_legacy_graph(self):
         expected = ['[0:v]split=2[camsrc][contentsrc]',
                     '[camsrc]crop=80:48:0:0,scale=1080:640:flags=lanczos,setsar=1[cam]',

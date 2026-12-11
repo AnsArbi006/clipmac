@@ -323,7 +323,10 @@ class Engine:
         try:
             source = media.download(clip, directory)
             self.store.update(job["id"], "editing")
-            result = profiles.apply_metadata(media.process(source, directory, clip, cfg, self.store.log), cfg, clip)
+            def progress(message):
+                self.stage = message
+                self.store.log(message)
+            result = profiles.apply_metadata(media.process(source, directory, clip, cfg, progress), cfg, clip)
             self.store.update(job["id"], "ready", result=result)
             self.store.log(f"Short fertig: {result['metadata']['title']}")
         except Exception as exc:
@@ -353,6 +356,19 @@ class Engine:
         if not self.active.is_set():
             return
         self.hold_ineligible(cfg)
+        if cfg.get('automatic_quality') is True:
+            # Recheck existing unpublished ready files through the same serial
+            # processing worker. User reports and publication receipts remain holds.
+            from .quality_gate import rejection_reason as quality_reason
+            held={r['clip_id'] for r in self.store.report_rows() if r['status']=='open'}
+            for existing in self.store.rows('ready'):
+                if ((existing.get('target_channel_id') or '') not in ('',owner)
+                        or existing['id'] in held or existing.get('youtube_id')):
+                    continue
+                if quality_reason(existing['clip'],existing['result'],cfg,verify_file=True):
+                    if self.store.transition(existing['id'],'ready','queued'):
+                        self.store.log('Vorhandener unveröffentlichter Clip wird automatisch auf Schnittqualität geprüft.')
+                    break
         jobs = [j for j in self.store.rows("queued") if (j.get("target_channel_id") or "") in ("", owner)]
         if cfg.get('streamer_daily_limits') and jobs:
             from .daily_limit import streamer_priority
@@ -392,7 +408,8 @@ class Engine:
         desired = cfg.get("made_for_kids", False) is True
         if job["result"].get("metadata", {}).get("made_for_kids") is not desired:
             result = {**job["result"], "metadata": {**job["result"].get("metadata", {}), "made_for_kids": desired}}
-            self.store.update(job["id"], "ready", result=result)
+            if not self.store.update(job["id"], "ready", expected_status="ready", result=result):
+                return
             job["result"] = result
         if not approved(job["result"], self.store):
             return
@@ -403,12 +420,19 @@ class Engine:
                     self.store.update(job["id"], "failed", error="Importdatei fehlt. Bitte das Video erneut importieren; kein Twitch-Download möglich.")
                 return
             if self.store.transition(job["id"], "ready", "queued"):
-                self.store.update(job["id"], "queued", result={}, error="Lokale Videodatei fehlt; Clip wird neu verarbeitet.")
+                self.store.update(job["id"], "queued", expected_status="queued", result={}, error="Lokale Videodatei fehlt; Clip wird neu verarbeitet.")
                 self.store.log("Fehlende Videodatei: erneute Verarbeitung statt Upload gestartet.")
             return
         with video.open("rb") as check:
             if not check.read(1):
                 raise RuntimeError("Lokale Videodatei ist leer; Upload angehalten.")
+        from .quality_gate import rejection_reason as quality_reason
+        quality_error=quality_reason(job['clip'],job['result'],cfg,verify_file=True)
+        if quality_error:
+            # Processing, not the uploader, owns inference and repair. Keep a
+            # visible reason while that serial worker picks up this ready job.
+            self.store.update(job['id'],'ready',expected_status='ready',error=quality_error)
+            return
         # Keep profile/account mutation serialized through the upload claim.
         with self.auth_lock:
             service = publisher.service_for_channel(cfg["channel_id"])
@@ -416,6 +440,10 @@ class Engine:
             if not self.active.is_set() or not fresh_cfg or not fresh_cfg.get("enabled", True) or fresh_cfg.get("channel_id") != cfg["channel_id"] or not fresh_cfg.get("publish_enabled", True):
                 return
             cfg = fresh_cfg
+            quality_error=quality_reason(job['clip'],job['result'],cfg,verify_file=True)
+            if quality_error:
+                self.store.update(job['id'],'ready',expected_status='ready',error=quality_error)
+                return
             from .content_policy import facecam_reason, rejection_reason
             imported = job["clip"].get("source_kind") == "manual_import" and job["result"].get("imported_final") is True
             reason = rejection_reason(job["clip"], cfg) or ("" if imported else facecam_reason(job["result"].get("render"), cfg))
@@ -426,7 +454,8 @@ class Engine:
             desired = cfg.get("made_for_kids", False) is True
             if job["result"]["metadata"].get("made_for_kids") is not desired:
                 result = {**job["result"], "metadata": {**job["result"]["metadata"], "made_for_kids": desired}}
-                self.store.update(job["id"], "ready", result=result)
+                if not self.store.update(job["id"], "ready", expected_status="ready", result=result):
+                    return
                 job["result"] = result
             if not approved(job["result"], self.store):
                 return

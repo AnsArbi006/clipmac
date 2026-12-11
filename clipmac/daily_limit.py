@@ -3,7 +3,7 @@ import json
 import math
 import re
 import time
-from datetime import datetime, time as wall_time, timedelta
+from datetime import date as calendar_date, datetime, time as wall_time, timedelta
 from zoneinfo import ZoneInfo
 
 TIMEZONE = "Europe/Berlin"
@@ -23,6 +23,27 @@ def configured_limit(cfg):
     if type(limit) is not int or not 1 <= limit <= 100:
         raise ValueError("Tageslimit muss eine ganze Zahl zwischen 1 und 100 sein.")
     return limit
+
+
+def active_exception(cfg, day):
+    """Return a bounded, explicitly dated bonus; malformed values grant nothing.
+
+    ``day`` must come from day_window(), so an exception expires at Berlin
+    midnight even when UTC still has the preceding date. It never resets usage
+    and does not change streamer quotas or the anchored publishing window.
+    """
+    exception = cfg.get("daily_publish_exception")
+    if not isinstance(exception, dict) or set(exception) != {"date", "extra"}:
+        return 0, None
+    label, extra = exception["date"], exception["extra"]
+    if (not isinstance(label, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", label)
+            or type(extra) is not int or not 1 <= extra <= 10):
+        return 0, None
+    try:
+        calendar_date.fromisoformat(label)
+    except ValueError:
+        return 0, None
+    return (extra, label) if label == day else (0, None)
 
 
 def configured_streamer_limits(cfg):
@@ -150,7 +171,9 @@ def anchored_status(db, cfg, now=None):
 
 def status(db, cfg, now=None):
     start, reset, date = day_window(now)
-    owner, limit = cfg.get("channel_id", ""), configured_limit(cfg)
+    owner, base_limit = cfg.get("channel_id", ""), configured_limit(cfg)
+    extra, exception_date = active_exception(cfg, date)
+    limit = min(100, base_limit + extra)
     published = db.execute("""SELECT COUNT(*) FROM publication_ledger
         WHERE target_channel_id IN ('',?) AND state='confirmed'
         AND published_at>=? AND published_at<?""", (owner, start, reset)).fetchone()[0]
@@ -179,7 +202,8 @@ def status(db, cfg, now=None):
         streams[login] = {"limit": source_limit, "published": confirmed, "reserved": held,
                           "used": used, "remaining": left, "blocked": left == 0}
     remaining = min(channel_remaining, sum(s["remaining"] for s in streams.values())) if streams else channel_remaining
-    return {"limit": limit, "published": published, "reserved": reserved,
+    return {"limit": limit, "base_limit": base_limit, "exception_extra": limit - base_limit,
+            "exception_date": exception_date, "published": published, "reserved": reserved,
             "legacy_reserved": legacy, "remaining": remaining,
             "channel_remaining": channel_remaining, "streamers": streams, "unattributed": unattributed,
             "hourly": anchored_status(db, cfg, now),

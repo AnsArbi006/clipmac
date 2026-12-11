@@ -50,6 +50,13 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(configs[B]['streamers'],['trymacs'])
         self.assertEqual(configs[B]['publish_batch_size'],2)
 
+    def test_new_channel_does_not_inherit_single_day_exception(self):
+        bonus = {'date': '2026-12-10', 'extra': 2}
+        state.atomic_json(self.root/'settings.json', {**self.cfg, 'daily_publish_exception': bonus})
+        rows = {r['channel_id']: r for r in profiles.list_profiles()}
+        self.assertEqual(rows[A]['daily_publish_exception'], bonus)
+        self.assertEqual(rows[B]['daily_publish_exception'], {})
+
     def test_disabling_one_profile_keeps_other_enabled(self):
         profiles.save(B,{'enabled':True});profiles.save(A,{'enabled':False})
         self.assertEqual([c['channel_id'] for c in profiles.configs()],[B])

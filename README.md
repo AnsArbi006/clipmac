@@ -1,10 +1,29 @@
 # ClipMac
 
+## Aktueller Abnahmestand: zwei Einzeluploads, Automatik pausiert
+
+Stand 11.12.2026: **Die allgemeine Veröffentlichungsautomatik bleibt pausiert.** Ein Wasser-Clip bestand 15 technische Pixelprüfungen, fiel aber bei der visuellen Abnahme durch: zu großer Kameracrop mit Browser-/Chatfläche und übersehene eingebrannte Quelluntertitel führten zu doppeltem Text. Dieser belegte falsche positive Qualitätsbefund bleibt durch einen offenen Problembericht gesperrt. Die technische Umsetzung ist noch keine zuverlässige autonome Schnittfreigabe.
+
+Der neuere ausdrückliche Einzelauftrag ist veröffentlicht: **genau zwei YouTube-Shorts, einer von Papaplatte und einer von ohnePixel**. Beide wurden nach aktueller Quellen-/Altersprüfung, bestandenem Qualitätsbeleg und unabhängiger visueller Kontrolle gezielt hochgeladen. Die YouTube-API bestätigt für beide das richtige Zielkonto, öffentliche Sichtbarkeit und abgeschlossene Verarbeitung (`uploadStatus=processed`, `processingStatus=succeeded`). Die Korrektur des Papaplatte-Ausschnitts und der Zahlendarstellung bestand vor dem Upload acht Quell- und acht Pixelprüfungen in 125,36 Sekunden sowie die erneute Sichtprüfung. Lokal zählen heute zwei Veröffentlichungen, eine je Quelle, mit acht verbleibenden Tagesplätzen und ohne offene Reservierungen. Dieser betreute Einzelauftrag ist kein Nachweis einer zuverlässigen autonomen Gesamtkette. Die allgemeine Automatik bleibt pausiert; Tages-, Quellen- und Stundenbudgets bleiben unverändert.
+
+Seit 11.12.2026, 05:13:32 Berlin, sind die gezielten Korrekturen aus `ee23f80` bereitgestellt: Kameracrops bevorzugen Platz innerhalb der Panelgrenzen, und zusammengehörige Zahlfragmente werden gemeinsam angezeigt. 597 Tests mit acht Umgebungsskips bestanden; Veröffentlichungsscan über 145 Dateien sauber. Beide GitHub-CI-Läufe für `ee23f80` sind erfolgreich abgeschlossen. Ein anderer, zuvor erprobter Framing-Entwurf mit einem Failure und fünf Errors in 16 Tests wurde separat gesichert und **nicht bereitgestellt**. Die datierten Betriebsangaben weiter unten sind Historie und kein Nachweis einer laufenden allgemeinen Veröffentlichungsautomatik.
+
+
 [![Tests](https://github.com/AnsArbi006/clipmac/actions/workflows/tests.yml/badge.svg)](https://github.com/AnsArbi006/clipmac/actions/workflows/tests.yml)
 
 Lokale Twitch-zu-Shorts-Pipeline für macOS: Clips auswählen, Stille kürzen, Hochformat mit Facecam erzeugen, deutsche Wortuntertitel einbrennen und über verbundene Konten veröffentlichen. Diese öffentliche Entwicklungskopie enthält **keine Konten, Clips oder produktiven Betriebsdaten**.
 
 **Nächster Entwickler:** [Aufgaben.md](Aufgaben.md) → [Startauftrag](docs/STARTAUFTRAG.md) → [AGENTS.md](AGENTS.md).
+
+## Automatische Qualitätsprüfung vor Upload
+
+CM-024 ist **Zur Prüfung, lokal bereitgestellt** seit 11.12.2026, 01:40 Berlin: [Draft-PR #16](https://github.com/AnsArbi006/clipmac/pull/16), kein Merge. Der Pfad kombiniert lokale Quellbildanalyse mit Qwen3-VL 8B, Whisper-Konfidenzprüfung mit begrenzter medium-Wiederholung, deterministische Crops und einen unabhängigen Pixelabgleich des fertigen Renders. Unklare Ergebnisse bleiben gesperrt; höchstens zwei Analyse-/Renderdurchläufe. Das 640/1280-Layout und Stil-C-Untertitel bleiben. Zusammengehörige Kameraabschnitte werden stabilisiert; Untertitel können ihren geprüften Anker am Szenenwechsel ändern. Kamera-Zoomimpulse sind in diesem Prüfpfad ausgeschaltet.
+
+Ein realer Qualitäts-/Renderdurchlauf auf einem bereits geschnittenen 29,933-Sekunden-Clip bestand 17 Quellbildprüfungen und 17 Pixelchecks in einem Durchlauf, Dauer 225,2 Sekunden. Die 1080×1920-Ausgabe wurde visuell geprüft. Dafür wurde ein zuvor lokal erzeugtes Whisper-small-Transkript verwendet; Download, erneute ASR und Upload waren nicht Teil dieses Runs. Im statischen Qualitätspfad dürfen Untertitel freie Kamerahintergründe nutzen; vollständige Köpfe und Hauptinhalte behalten 16 Pixel Schutzabstand. Zusätzliche Anker werden bei Bedarf aus geprüften Grenzen abgeleitet, ohne die Schrift zu verkleinern. Der Bildexport verwendet geprüfte frische JPEGs und vermeidet Endproben hinter dem letzten Frame. Zusätzlich: 586 Tests mit acht Umgebungsskips und Veröffentlichungsscan über 144 Dateien; CI auf `e599536` bestanden. Die frühe Geometrieprüfung wurde am 11.12.2026 um 01:54:10 Berlin nachgerüstet. Bis zur Zwischenprüfung null neue Produktionsuploads; untersuchte ASR-Fälle bleiben nach Detailprüfung berechtigt zurückgehalten. Kein Nachweis einer Fehlblockade allein durch einen isolierten Konfidenzwert und keine Schwellenänderung. Der Pixelabgleich belegt Crop-Umsetzung, keine allgemeine semantische Genauigkeit; es gibt kein eigenes Modelltraining. [Vertrag, Nachweise und Grenzen](docs/AUTOMATIC-QUALITY.md).
+
+Die gezielte Ergänzung `ee23f80` bevorzugt Kameracrops innerhalb nach außen gerundeter Panelgrenzen, sofern alle beobachteten Köpfe hineinpassen. Der bisherige erweiterte Fallback bleibt. Benachbarte Zahlfragmente wie „350“ und „.000“ werden als eine Zahl angezeigt; Originaltranskript und ASR-Konfidenzen ändern sich dabei nicht. Die aktuelle echte Render-/Sichtprüfung ist im Abnahmestand oben dokumentiert.
+
+Die zuvor beauftragte Automatik wurde um 01:42 Berlin zunächst wieder aktiviert und später nach der belegten semantischen Fehlfreigabe pausiert. Der aktuelle betreute Einzelauftrag steht oben. Automatisches TikTok-Posten bleibt deaktiviert. Das normale Budget bleibt zehn Veröffentlichungen pro Berliner Kalendertag, fünf je Quelle und höchstens drei pro Stunde. Die zusätzliche Freigabe vom 10.12.2026 wurde produktiv nicht aktiviert und ist abgelaufen.
 
 ## ClipMac Studio
 
