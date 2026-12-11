@@ -22,6 +22,8 @@ DEFAULTS = {
     "publish_batch_interval_minutes": 60,
     "daily_publish_limit": 10,
     "streamer_daily_limits": {},
+    "automatic_quality": False,
+    "daily_publish_exception": {},
     "language": "de",
     "whisper_model": "small",
     "ollama_model": "qwen2.5:3b",
@@ -254,17 +256,24 @@ class Store:
                 db.execute(f"DELETE FROM {table} WHERE clip_id=?", (clip_id,))
             db.execute("DELETE FROM jobs WHERE id=?", (clip_id,))
 
-    def update(self, clip_id, status, **fields):
+    def update(self, clip_id, status, *, expected_status=None, **fields):
         if not fields.keys() <= {"error", "result", "youtube_id", "published", "attempts"}:
             raise ValueError("Unbekanntes Statusfeld")
         if "result" in fields:
             fields["result"] = json.dumps(fields["result"], ensure_ascii=False)
         fields.update(status=status, updated=time.time())
         with self.db() as db:
-            db.execute("UPDATE jobs SET " + ",".join(k + "=?" for k in fields) + " WHERE id=?",
-                       (*fields.values(), clip_id))
+            where = " WHERE id=?" + (" AND status=?" if expected_status is not None else "")
+            parameters = (*fields.values(), clip_id)
+            if expected_status is not None:
+                parameters += (expected_status,)
+            changed = db.execute("UPDATE jobs SET " + ",".join(k + "=?" for k in fields) + where,
+                                 parameters).rowcount == 1
+            if not changed:
+                return False
             from .daily_limit import record_job
             record_job(db, db.execute("SELECT * FROM jobs WHERE id=?", (clip_id,)).fetchone())
+            return True
 
     def transition(self, clip_id, expected, target, cfg=None):
         with self.db() as db:
@@ -276,6 +285,9 @@ class Store:
                     return False
                 cfg = cfg or {**settings(), "channel_id": row["target_channel_id"] or settings().get("channel_id", "")}
                 owner, now = cfg.get("channel_id", ""), time.time()
+                from .quality_gate import rejection_reason as quality_reason
+                if quality_reason(json.loads(row['clip']),json.loads(row['result']),cfg,verify_file=True):
+                    return False
                 daily = status(db, cfg, now)
                 if row["target_channel_id"] not in ("", owner) or not streamer_available(daily, streamer_login(row["clip"])):
                     return False

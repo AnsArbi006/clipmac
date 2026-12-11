@@ -1,6 +1,6 @@
 # ClipMac – Übergabe für den nächsten Codex-Chat
 
-Stand: 10.12.2026. Diese Datei beschreibt Arbeitsorte, Entscheidungen und offene Abnahmen. Aktuelle Konten, Warteschlangen und Veröffentlichungen immer live prüfen; keine Zugangsdaten hier ablegen.
+Stand: 11.12.2026. Diese Datei beschreibt Arbeitsorte, Entscheidungen und offene Abnahmen. Aktuelle Konten, Warteschlangen und Veröffentlichungen immer live prüfen; keine Zugangsdaten hier ablegen.
 
 ## Wo anfangen?
 
@@ -14,7 +14,7 @@ Stand: 10.12.2026. Diese Datei beschreibt Arbeitsorte, Entscheidungen und offene
 | Bereich | Ort / Bedeutung |
 | --- | --- |
 | Quellcode | [AnsArbi006/clipmac](https://github.com/AnsArbi006/clipmac) |
-| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-023-mobile-observer` |
+| Aktuelle Studio-Entwicklung auf diesem Mac | `~/Projects/clipmac-studio`, Branch `task/CM-024-automatic-quality` |
 | Lokale Produktion | `~/Library/Application Support/ClipMac` |
 | Historischer Projektordner | `~/Documents/Codex/2026-11-17/frage-gibt-also-ich-hab-geh`; Wiederherstellungsquelle, kein zweiter Runtime-Start |
 | Lokales Dashboard | `http://127.0.0.1:8768` |
@@ -29,10 +29,25 @@ GitHub verwaltet den Quellcode. Google verbindet den YouTube-Zielkanal. Ein GitH
 - Facecam oben etwa ein Drittel, Inhalt unten zwei Drittel; unsichere Schnitte nicht ungeprüft veröffentlichen.
 - Am 07.12.2026 gewählte Vorschau C für **neue** Render: bewegte Einzelwort-Untertitel, weiß/grüne Betonung und sparsame Kameraimpulse. CM-018 ist lokal bereitgestellt; vorhandene fertige und veröffentlichte Videos behalten ihre Fassung.
 - Keine Telegram-Freigabe erforderlich. Bereits veröffentlichte Clips nicht duplizieren.
+- Die zusätzliche Freigabe für höchstens zwei geprüfte Clips am 10.12.2026 ist abgelaufen. Am 11.12.2026 gilt das normale Budget zehn / fünf je Quelle / höchstens drei pro Stunde; keine ausgefallenen Mengen nachholen.
 
 Diese Angaben sind ein Entscheidungsschnappschuss, keine Bestätigung des aktuellen Laufzustands. Bei Widerspruch gilt die neuere ausdrückliche Nutzeranweisung.
 
-## Aktueller Auftrag CM-023
+## Aktueller Auftrag CM-024
+
+Status: **In Arbeit, noch nicht deployt**. Branch `task/CM-024-automatic-quality`. Auftrag vom 10.12.2026: neue Clips automatisch auf richtige Facecam, sinnvollen Hauptausschnitt und plausible Untertitel prüfen, erkennbare Probleme vor dem Upload korrigieren und unsichere Fassungen zurückhalten. [Technischer Vertrag, Befunde und offene Abnahme](docs/AUTOMATIC-QUALITY.md).
+
+Implementiert in der Entwicklung: lokale Quellbildanalyse mit `qwen3-vl:8b-instruct`, strenge Geometrieprüfung, erhaltene Whisper-Wort-/Segmentkonfidenzen und höchstens eine zweite Transkription mit lokalem `medium`, sicherer Untertitelbereich, höchstens zwei Analyse-/Renderdurchläufe, vollständiges Decoding und unabhängiger PIL-/NumPy-Pixelabgleich. 640/1280-Split und animierte Stil-C-Untertitel bleiben; Kamera-Zoomimpulse sind im neuen Qualitätspfad deaktiviert. Die Freigabe ist an Clip-ID, Version und Datei-SHA-256 gebunden und wird vor YouTube-/TikTok-Übergabe erneut geprüft. `automatic_quality` bleibt standardmäßig aus; kein automatisches Einschalten anderer Profile.
+
+**Wichtige Grenze:** Der lokale VLM-Vergleich zweier Bilder war in realen Stichproben unzuverlässig und wird nicht als Freigabegate verwendet. Der unabhängige Pixelabgleich belegt, dass die gewählten Quellrechtecke gerendert wurden. Er belegt nicht, dass die Quellwahl semantisch richtig war. Qwen-Inferenz, Konfidenzregeln und Feedbackspeicherung sind kein eigenes Modelltraining.
+
+**Verifizierter Teilbefund vom 11.12.2026:** Auf zwei vorhandenen manuell korrigierten Clips (Papaplatte und ohnePixel/RDR2) wurden je acht Quell-/Finalpaare mit identischem Frameindex und geprüftem PTS verglichen: 16 korrekte Paare akzeptiert, 16 absichtlich falsche Kamera-Ausschnitte und 16 falsche Hauptausschnitte abgewiesen. Kameraimpulse waren an diesen Zeitpunkten inaktiv; beim RDR2-Clip wurde der Ausschnittwechsel bei 7,8 / 7,9 / 8,0 Sekunden einbezogen. Das ist ein begrenzter technischer Test, keine allgemeine Erkennungsquote. Private Videos, Bilder und Prüfberichte bleiben außerhalb von Git.
+
+**Sampling-Absicherung:** Pflichtproben an erkannten Szenengrenzen bleiben erhalten; bei mehr als 24 Pflichtproben hält der Pfad. Szenengrenze und Analysezeitpunkt werden getrennt geführt. Die gezielten synthetischen Sampling-/Framing-Prüfungen sind bestanden, eine reale Gesamtabnahme steht aus.
+
+**Noch offen:** Vollständige reale Pipeline mit lokalem Modell, Transkription, Rendering und finaler Prüfung ohne Testupload abnehmen, Gesamttests und Rückweg dokumentieren und erst dann kontrolliert bereitstellen. Keine gelöschten/historischen Jobs reaktivieren, keine offenen Problemberichte automatisch schließen und keine veröffentlichten Dateien oder Quittungen verändern. Hier steht noch kein Deployment- oder neuer Veröffentlichungsnachweis.
+
+## Vorheriger Auftrag CM-023
 
 Status: Zur Prüfung, lokal bereitgestellt. [Draft-PR #15](https://github.com/AnsArbi006/clipmac/pull/15). Branch `task/CM-023-mobile-observer`, auf CM-022 aufgebaut. Betreiber möchte den Veröffentlichungsstand und Zugriff vom Handy. Separate lesende Mobilansicht, Loopback-Observer und geschützter Cloudflare-Tunnel mit E-Mail-Einmalcode; kein VPN am Handy. [Sicherheitsvertrag und Betrieb](docs/MOBILE-ACCESS.md).
 

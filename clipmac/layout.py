@@ -117,18 +117,18 @@ def filter_graph(layout, punch_ins=None):
     return graph
 
 
-def timeline_filter_graph(timeline, punch_ins=None):
+def timeline_filter_graph(timeline, punch_ins=None, *, frame_exact=False):
     """Frame the edited-video timeline; pulse times are global, not scene-local.
 
     The optional path samples to 30 fps once, before partitioning scenes. Shared
     rounded frame boundaries avoid accumulated per-scene rounding/audio drift.
-    Without usable pulses, the existing filter graph is left unchanged.
+    frame_exact also uses shared frame-index boundaries without camera pulses.
     """
     pulses = []
     if isinstance(punch_ins, (list, tuple)) and punch_ins:
         duration = max((section.get("end", 0) for section in timeline), default=0)
         pulses = sanitize_punch_ins(punch_ins, duration)
-    if pulses and any(section["layout"]["mode"] == "split" for section in timeline):
+    if frame_exact or (pulses and any(section["layout"]["mode"] == "split" for section in timeline)):
         return _kinetic_timeline_graph(timeline, pulses)
     if len(timeline) == 1:
         return filter_graph(timeline[0]["layout"])

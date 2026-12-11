@@ -46,6 +46,21 @@ class DailyPlanTests(unittest.TestCase):
         self.assertEqual(plan['next_window_at'], reset)
         self.assertTrue(all(row['estimated_at'] >= reset for row in plan['items']))
 
+    def test_dated_exception_does_not_inflate_following_days(self):
+        state = self.state(count=15, published=10)
+        state['settings']['daily_publish_exception'] = {'date': '2026-12-06', 'extra': 2}
+        state['daily_publish'].update(limit=12, base_limit=10, remaining=2, blocked=False)
+        dates = Counter(datetime.fromtimestamp(row['estimated_at'], BERLIN).date().isoformat()
+                        for row in self.plan(state)['items'])
+        self.assertEqual(dates, {'2026-12-06': 2, '2026-12-07': 10, '2026-12-08': 3})
+
+    def test_unchecked_quality_does_not_receive_a_publication_estimate(self):
+        state = self.state(count=1, published=0)
+        state['settings']['automatic_quality'] = True
+        row = self.plan(state)['items'][0]
+        self.assertIsNone(row['estimated_at'])
+        self.assertIn('Schnittprüfung', row['reason'])
+
     def test_quota_delay_and_not_before_are_not_shortened(self):
         state = self.state(count=2, published=10)
         state['upload_blocked_until'] = epoch('2026-12-07T04:00:00')

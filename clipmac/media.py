@@ -124,11 +124,16 @@ def transcribe(source, cfg):
                                 download_root=str(ROOT / "models" / "whisper"), local_files_only=True)
         _whisper_name = cfg["whisper_model"]
     segments, info = _whisper.transcribe(str(source), language=cfg["language"], vad_filter=True,
-                                        word_timestamps=True, condition_on_previous_text=False)
+                                        word_timestamps=True, condition_on_previous_text=False,
+                                        beam_size=cfg.get('whisper_beam_size', 5))
     data = [{"start": s.start, "end": s.end, "text": s.text.strip(),
-             "words": [{"start": w.start, "end": w.end, "word": w.word.strip()} for w in s.words or []]}
+             "avg_logprob": getattr(s,'avg_logprob',None), "no_speech_prob": s.no_speech_prob,
+             "compression_ratio": getattr(s,'compression_ratio',None),
+             "words": [{"start": w.start, "end": w.end, "word": w.word.strip(),
+                        "probability": getattr(w,'probability',None)} for w in s.words or []]}
             for s in segments if s.no_speech_prob < 0.8 and s.text.strip()]
-    return {"language": info.language, "segments": data, "text": " ".join(s["text"] for s in data)}
+    return {"language": info.language, "segments": data, "text": " ".join(s["text"] for s in data),
+            "model": cfg['whisper_model'], "beam_size": cfg.get('whisper_beam_size', 5)}
 
 
 # Keep the public helpers available for existing callers and exported captions.
@@ -158,13 +163,17 @@ def caption_punch_ins(caption_info, duration):
     return pulses
 
 
-def render_vertical(source, directory, cfg, streamer, *, caption_info=None):
+def render_vertical(source, directory, cfg, streamer, *, caption_info=None, timeline_override=None,
+                    camera_punches=True):
     from config import validate_facecam_crop
     from .layout import portrait_layout, timeline_filter_graph
     meta = probe(source)
     video = next(s for s in meta["streams"] if s["codec_type"] == "video")
     duration = float(meta["format"]["duration"])
-    if cfg["facecam"]:
+    if timeline_override is not None:
+        from copy import deepcopy
+        timeline = deepcopy(timeline_override)
+    elif cfg["facecam"]:
         # OpenCV remains isolated from Whisper/PyAV's macOS media libraries.
         detected = run([sys.executable, "-m", "clipmac.facecam", source.resolve(), streamer, "--timeline"],
                        cwd=ROOT, timeout=180)
@@ -175,16 +184,17 @@ def render_vertical(source, directory, cfg, streamer, *, caption_info=None):
                 section["face"] = static_crop
     else:
         timeline = [{"start": 0.0, "end": duration, "mode": "portrait", "face": None}]
-    for section in timeline:
-        section["layout"] = portrait_layout(video["width"], video["height"], section["face"],
-                                             cfg.get("facecam_share", 1 / 3), section["mode"])
+    if timeline_override is None:
+        for section in timeline:
+            section["layout"] = portrait_layout(video["width"], video["height"], section["face"],
+                                                 cfg.get("facecam_share", 1 / 3), section["mode"])
     from .content_policy import facecam_reason
     reason = facecam_reason({"width":1080,"height":1920,"duration":duration,"timeline":timeline}, cfg)
     if reason:
         raise RuntimeError(reason)
-    pulses = [t for t in caption_punch_ins(caption_info, duration)
+    pulses = [t for t in caption_punch_ins(caption_info, duration) if camera_punches
               if any(s["mode"] == "split" and s["start"] <= t < s["end"] for s in timeline)]
-    graph = timeline_filter_graph(timeline, punch_ins=pulses)
+    graph = timeline_filter_graph(timeline, punch_ins=pulses, frame_exact=timeline_override is not None)
     face = next((s["face"] for s in timeline if s["face"]), None)
     layout = timeline[0]["layout"]
     atomic_json(directory / "layout-timeline.json", timeline)
@@ -193,7 +203,8 @@ def render_vertical(source, directory, cfg, streamer, *, caption_info=None):
          "-filter_complex_threads", "2", "-filter_complex", ";".join(graph),
          "-map", "[out]", "-map", "0:a:0", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
          "-threads", "4", "-pix_fmt", "yuv420p", "-r", "30", "-c:a", "aac", "-b:a", "192k",
-         "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000", "-movflags", "+faststart", temp.resolve()], cwd=directory)
+         "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000", "-t", str(duration),
+         "-movflags", "+faststart", temp.resolve()], cwd=directory)
     checked = probe(temp)
     v = next(s for s in checked["streams"] if s["codec_type"] == "video")
     if (v["width"], v["height"]) != (1080, 1920) or not any(s["codec_type"] == "audio" for s in checked["streams"]):
@@ -234,20 +245,36 @@ def process(source, directory, clip, cfg, log):
     # the worker moves from an English streamer back to a German one.
     cfg = {**cfg, "language": language_for_clip(clip, cfg)}
     directory.mkdir(parents=True, exist_ok=True)
+    if cfg.get('automatic_quality') is True and (directory / 'final.mp4').is_file():
+        # A requested recheck of an unpublished ready job must retain its old
+        # artifacts. No published job enters this processing path.
+        backup = directory / 'before-automatic-quality-v1'
+        backup.mkdir(exist_ok=True)
+        for name in ('final.mp4','edited.mp4','result.json','metadata.json','transcript.json',
+                     'captions.ass','captions.srt','caption-layout.json','layout-timeline.json'):
+            if (directory/name).is_file() and not (backup/name).exists():
+                shutil.copy2(directory/name, backup/name)
     edited = directory / "edited.mp4"
     log(f"{clip['broadcaster_name']}: Stille kürzen")
     cut = cut_silence(source, edited, cfg)
     log(f"{clip['broadcaster_name']}: Untertitel erkennen ({cfg['language']})")
     transcript = transcribe(edited, cfg)
-    atomic_json(directory / "transcript.json", transcript)
-    caption_info = write_subtitles(directory / "captions.ass", transcript)
-    atomic_json(directory / "caption-layout.json", caption_info)
+    quality = None
+    if cfg.get('automatic_quality') is True:
+        from .quality import process_quality
+        transcript, caption_info, rendering, quality = process_quality(edited, directory, clip, cfg, transcript, log)
+    else:
+        atomic_json(directory / "transcript.json", transcript)
+        caption_info = write_subtitles(directory / "captions.ass", transcript)
+        atomic_json(directory / "caption-layout.json", caption_info)
+        log(f"{clip['broadcaster_name']}: Hochformat rendern")
+        rendering = render_vertical(edited, directory, cfg, clip["broadcaster_name"].lower(), caption_info=caption_info)
     log(f"{clip['broadcaster_name']}: Titel und Hashtags lokal erzeugen")
     metadata = generate_metadata(transcript, clip, cfg)
     atomic_json(directory / "metadata.json", metadata)
-    log(f"{clip['broadcaster_name']}: Hochformat rendern")
-    rendering = render_vertical(edited, directory, cfg, clip["broadcaster_name"].lower(), caption_info=caption_info)
     result = {"file": str((directory / "final.mp4").resolve()), "metadata": metadata, "language": cfg["language"],
               "edit": cut, "render": rendering, "caption_version": caption_info["version"], "caption_style": caption_info["style"], "subtitle_words": sum(len(s["words"]) for s in transcript["segments"])}
+    if quality is not None:
+        result['automatic_quality'] = quality
     atomic_json(directory / "result.json", result)
     return result

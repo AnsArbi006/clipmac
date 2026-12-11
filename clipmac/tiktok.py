@@ -102,6 +102,10 @@ def clip_payload(clip_id):
     if reason:
         raise ValueError(reason)
     result = json.loads(row[0])
+    from .quality_gate import rejection_reason as quality_reason
+    quality_error=quality_reason(json.loads(row[2]),result,settings(),verify_file=True)
+    if quality_error:
+        raise ValueError(quality_error)
     from .telegram_review import require_approval
     require_approval(result)
     reason = facecam_reason(result.get("render"), settings())

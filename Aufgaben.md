@@ -1,6 +1,6 @@
 # ClipMac – Arbeitsaufträge für die Weiterentwicklung
 
-Stand: 10.12.2026 (CM-020 ergänzt; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
+Stand: 11.12.2026 (CM-024 In Arbeit; ältere Aufgaben bleiben erhalten). Diese Liste beschreibt **offene Arbeit**, nicht bereits vorhandene Funktionen. Schwerpunkt: Engagement verstehen und interessante Momente erkennen. Der zweite Account bearbeitet jeweils **eine Aufgabe pro Pull Request** in dieser Entwicklungskopie.
 
 ## Verbindliche Entscheidungen
 
@@ -44,8 +44,11 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 | CM-021 | P1 | Performance-Dashboard und Streamer-Profile | L | CM-020 | Zur Prüfung |
 | CM-022 | P1 | Studio-Optik und Analytics-Aufbau | M | CM-021 | Zur Prüfung |
 | CM-023 | P1 | Geschützte Handyansicht und Veröffentlichungsstand | M | CM-022 | Zur Prüfung |
+| CM-024 | P0 | Automatische Quell-, Crop- und Untertitelprüfung vor Upload | L | CM-018, CM-019, CM-023 | In Arbeit |
 
-**Aktueller Auftrag vom 10.12.2026: CM-023, Veröffentlichungsstand prüfen und geschützten Handy-Zugang ohne VPN ergänzen.**
+**Aktueller Auftrag vom 10.12.2026: CM-024, richtige Facecam, sinnvollen Ausschnitt und plausible Untertitel für neue Clips automatisch prüfen und korrigieren. Branch `task/CM-024-automatic-quality`; noch nicht deployt. Vollständige reale Pipeline und finale Abnahme stehen aus.**
+
+Die einmalige Tagesausnahme vom 10.12.2026 ist abgelaufen. Am 11.12.2026 gelten höchstens zehn pro Tag, fünf je Quelle und drei pro Stunde. Qualitätsprüfung darf diese Grenzen nicht aufheben oder gelöschte/historische Aufträge reaktivieren.
 
 CM-020: getrennte Ansichten, kanalbezogene Tagesbudgets und konkrete Wartegründe, große Videovorschauen, verständliche Filter, fokuserhaltende Bedienung und Desktop-/Mobilprüfung. Bestehende Konten-, Import-, Feedback-, TikTok- und Telegramfunktionen erhalten. Keine geänderten Uploadlimits, keine neue KI-Pipeline, keine produktiven Testaktionen. Details: [Studio-Rework](docs/STUDIO-REWORK.md).
 
@@ -349,3 +352,23 @@ CM-022-Abnahme: 373 Tests, acht bestehende Skips; JavaScript-/Diff-Prüfung saub
 **Grenzen:** Keine allgemeine Fernverwaltung, keine neue Uploadpipeline. Hauptserver bleibt lokal; ein separater Observer übergibt nur ausgewählte Felder über einen E-Mail-geschützten Cloudflare-Tunnel. Keine Konto-/OAuth-/Datei-/Pairingrouten. Erste Adresse ist temporär; eine feste Domain ist nicht eingerichtet. [Vertrag und Abnahme](docs/MOBILE-ACCESS.md).
 
 CM-023-Abnahme: 408 Tests, acht bestehende Skips; GET-/Host-/Schreibsperren, feste Assets, reduzierte echte Statusdaten und externe E-Mail-Anmeldesperre geprüft. Hauptserver und Konten-/Quittungsdaten erhalten. Erfolgreicher Login am Handy, aktuelle visuelle Browserabnahme und dauerhaft feste Domain bleiben offen.
+
+
+## CM-024 – Automatische Schnittprüfung vor Upload
+
+**Status:** In Arbeit, Branch `task/CM-024-automatic-quality`, noch nicht deployt. Vollständige reale Pipeline ohne Upload und finale Gesamtabnahme offen. [Technische Umsetzung und Grenzen](docs/AUTOMATIC-QUALITY.md).
+
+**Auftrag:** Neue Twitch-Clips mit 640 Pixel Facecam oben und 1280 Pixel Hauptinhalt unten erstellen. Kamera und Hauptmotiv korrekt zuordnen, wichtige Bildbereiche erhalten, plausible Wortuntertitel an einer freien Stelle platzieren, erkannte Fehler begrenzt korrigieren und unklare Ergebnisse vor Veröffentlichung halten.
+
+**Implementierter Entwicklungsstand:** Lokales `qwen3-vl:8b-instruct` analysiert Quellbilder; deterministische Geometrie berechnet Crops. Whisper-Konfidenzen und Zeitangaben werden geprüft; bei Bedarf höchstens eine zusätzliche lokale Transkription mit `medium`. Höchstens zwei Analyse-/Renderdurchläufe, Datei-Decoding und unabhängiger PIL-/NumPy-Pixelabgleich. Hashgebundene Freigabe in Engine, YouTube-Claim und TikTok-Übergabe. Animierte Stil-C-Untertitel bleiben; Kamera-Zoomimpulse sind im neuen Prüfpfad ausgeschaltet. Keine Trainingspipeline und kein externer KI-Dienst.
+
+**Prüfbefund:** Der VLM-Zweibildvergleich lieferte auf realen Beispielen unzuverlässige Aussagen und ist deshalb kein Freigabegate. Der Pixelabgleich akzeptierte 16 geprüfte richtige Quell-/Finalpaare zweier korrigierter Clips und lehnte 32 absichtlich falsche Ausschnitte ab. Er prüft die technische Crop-Umsetzung, nicht die semantische Eignung der gewählten Bereiche. Daraus keine allgemeine Genauigkeit oder verbesserte Reichweite ableiten.
+
+**Noch abzuarbeiten:**
+
+1. Pflichtproben an erkannten Szenengrenzen auch in der realen Gesamtabnahme bestätigen. Die Absicherung ist implementiert und synthetisch geprüft: mehr als 24 notwendige Proben führen zum Halten statt zum stillen Weglassen.
+2. Vollständigen realen Durchlauf einschließlich lokaler Modelle, Caption-Prüfung, Crops, Rendering, Pixelprüfung und Fehlerzuständen ohne Testupload abnehmen. Laufzeit und verbleibende Fehler dokumentieren.
+3. Finale Mock-/Regressionstests und Veröffentlichungsscan durchführen; Ergebnisse, Modellvoraussetzungen und Grenzen festhalten.
+4. Erst nach Abnahme kontrolliert sichern/deployen und ausschließlich das beauftragte Clip-Profil aktivieren. Default und übrige Profile bleiben aus. Offene Problemberichte, Zielbindung, Quittungen, Löschhistorie, Tages-/Quellen-/Stundenlimit und Sperren erhalten; keine gelöschten/historischen Jobs reaktivieren.
+
+Die Sonderfreigabe für bis zu zwei zusätzliche geprüfte Clips am 10.12.2026 ist abgelaufen und wird nicht auf den 11.12.2026 übertragen. Root ergänzt finale Abnahme, Deployment und Rückweg nach tatsächlicher Durchführung.

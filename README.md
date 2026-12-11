@@ -6,6 +6,14 @@ Lokale Twitch-zu-Shorts-Pipeline für macOS: Clips auswählen, Stille kürzen, H
 
 **Nächster Entwickler:** [Aufgaben.md](Aufgaben.md) → [Startauftrag](docs/STARTAUFTRAG.md) → [AGENTS.md](AGENTS.md).
 
+## Automatische Qualitätsprüfung in Entwicklung
+
+CM-024 ist **In Arbeit** auf `task/CM-024-automatic-quality` und noch nicht produktiv bereitgestellt. Der neue Pfad kombiniert lokale Quellbildanalyse mit Qwen3-VL 8B, Whisper-Konfidenzprüfung mit begrenzter medium-Wiederholung, deterministische Crops und einen unabhängigen Pixelabgleich des fertigen Renders. Unklare Ergebnisse bleiben gesperrt; höchstens zwei Analyse-/Renderdurchläufe. Das 640/1280-Layout und die animierten Stil-C-Untertitel bleiben, Kamera-Zoomimpulse sind in diesem Prüfpfad ausgeschaltet.
+
+Der Pixelabgleich bestätigt die technische Umsetzung gewählter Ausschnitte, nicht deren semantische Eignung. Ein VLM-Zweibildvergleich erwies sich als unzuverlässig und wird nicht als Freigabegate eingesetzt. Ein begrenzter lokaler Test auf zwei korrigierten Clips akzeptierte 16 richtige Framepaare und wies 32 absichtlich falsche Ausschnitte ab. Pflichtproben an Szenengrenzen sind synthetisch abgesichert; die vollständige reale Pipeline und das Deployment sind offen. [Vertrag, Nachweise und Grenzen](docs/AUTOMATIC-QUALITY.md).
+
+Das normale Budget bleibt zehn Veröffentlichungen pro Berliner Kalendertag, fünf je Quelle und höchstens drei pro Stunde. Die zusätzliche Freigabe vom 10.12.2026 ist abgelaufen und gilt am 11.12.2026 nicht mehr.
+
 ## ClipMac Studio
 
 CM-023 ergänzt eine schreibgeschützte Handyansicht mit Veröffentlichungsstand, Tagesbudget, Warteschlange und Videozahlen. Ein separater, E-Mail-geschützter Tunnel vermeidet eine VPN-App am Handy. Die erste Adresse ist temporär; der Mac muss erreichbar bleiben. [Einrichtung und Grenzen](docs/MOBILE-ACCESS.md).
