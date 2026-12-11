@@ -237,7 +237,8 @@ def process_quality(source, directory, clip, cfg, transcript, log):
                     # stabilization and caption placement still run below.
                     section_layout(observation,width,height)
                 timeline=build_timeline(record['observations'],width,height,duration)
-                placement=choose_caption_position(timeline,width,height,transcript=transcript)
+                placement=choose_caption_position(timeline,width,height,transcript=transcript,
+                                                  protect_camera_panel=False)
                 record['caption_placement']=placement
                 if not placement['accepted']:
                     raise FramingUncertain('Keine sichere Untertitelposition ohne Überdeckung wichtiger Bildbereiche.')
@@ -260,7 +261,8 @@ def process_quality(source, directory, clip, cfg, transcript, log):
                     target=work/f'final-{attempt+1}-{i:02}.jpg';extract_frame(final,target,t)
                     log(f'Qualitätsprüfung: fertiges Bild {i+1}/{len(times)} (Durchlauf {attempt+1}).')
                     section=next(s for s in timeline if s['start']<=t<s['end'])
-                    check=inspect_pixels(path,target,section,width,height,captions['bounds'],[],t)
+                    check=inspect_pixels(path,target,section,width,height,captions['bounds'],[],t,
+                                         protect_camera_panel=False)
                     record['inspections'].append({'time':t,**check});save()
                 failures=[item for item in record['inspections'] if not item['approved']]
                 if failures:

@@ -47,10 +47,22 @@ class PixelVerificationTests(unittest.TestCase):
             output.paste(self.source.resize(size, Image.Resampling.LANCZOS, box=box), at)
         return output
 
-    def inspect(self, *, section=None, captions=None, pulses=None, at=1):
+    def inspect(self, *, section=None, captions=None, pulses=None, at=1, protect_camera_panel=True):
         return inspect_pixels(self.source_path, self.final_path, section or self.section,
                               1920, 1080, [] if captions is None else captions,
-                              [] if pulses is None else pulses, at)
+                              [] if pulses is None else pulses, at,
+                              protect_camera_panel=protect_camera_panel)
+
+    def with_head(self, output_box=(270, 80, 810, 419.2)):
+        section = copy.deepcopy(self.section)
+        camera = section['layout']['camera']
+        left, top, right, bottom = output_box
+        section['face'] = {'x': (camera['x'] + left*camera['w']/1080)/1920,
+                           'y': (camera['y'] + top*camera['h']/640)/1080,
+                           'w': (right-left)*camera['w']/1080/1920,
+                           'h': (bottom-top)*camera['h']/640/1080}
+        section['protected_regions'] = []
+        return section
 
     def test_correct_split_survives_independent_jpeg_resampling(self):
         result = self.inspect()
@@ -116,6 +128,98 @@ class PixelVerificationTests(unittest.TestCase):
         result = self.inspect(captions=bounds)
         self.assertFalse(result['approved'])
         self.assertIn('caption_in_camera', result['issues'])
+
+    def test_explicit_static_policy_masks_free_lower_camera_with_head_clearance(self):
+        # Head ends at419.2; actual animated caption union starts at436,
+        # leaving16.8 canonical pixels. The caption also crosses the split.
+        section = self.with_head()
+        bounds = [{'left': 200, 'top': 436, 'right': 880, 'bottom': 656, 'start': .7, 'end': 1.3}]
+        ImageDraw.Draw(self.final).rectangle((100, 218, 440, 328), fill='white')
+        self.final.save(self.final_path, quality=90)
+        result = self.inspect(section=section, captions=bounds, protect_camera_panel=False)
+        self.assertTrue(result['approved'], result)
+        self.assertGreaterEqual(result['camera']['valid_fraction'], .60)
+        self.assertLess(result['camera']['mae'], .02)
+        self.assertIn('caption_in_camera', self.inspect(section=section, captions=bounds)['issues'])
+
+    def test_static_policy_never_masks_caption_over_head_or_inside_clearance(self):
+        for top in (300, 435.1):
+            with self.subTest(top=top):
+                result = self.inspect(section=self.with_head(),
+                    captions=[{'left': 300, 'top': top, 'right': 800, 'bottom': 656}],
+                    protect_camera_panel=False)
+                self.assertFalse(result['approved'])
+                self.assertIn('caption_overlaps_head', result['issues'])
+
+    def test_static_policy_requires_complete_head_and_explicit_region_evidence(self):
+        sections = []
+        for face in (None, {}, {'x': .7, 'y': 0, 'w': .2, 'h': .2},
+                     {'x': math.nan, 'y': 0, 'w': .1, 'h': .1}):
+            section = self.with_head()
+            section['face'] = face
+            sections.append(section)
+        missing = self.with_head()
+        del missing['protected_regions']
+        sections.append(missing)
+        for section in sections:
+            with self.subTest(section=section):
+                result = self.inspect(section=section, protect_camera_panel=False)
+                self.assertFalse(result['approved'])
+                self.assertIn('missing_or_invalid_head_evidence', result['issues'])
+
+    def test_additional_source_and_output_heads_remain_protected(self):
+        regions = [
+            {'x': 200, 'y': 200, 'w': 100, 'h': 100, 'kind': 'face', 'space': 'source'},
+            {'x': 250, 'y': 800, 'w': 200, 'h': 100, 'kind': 'face', 'space': 'output'}]
+        for region in regions:
+            with self.subTest(space=region['space']):
+                section = self.with_head()
+                section['protected_regions'] = [region]
+                result = self.inspect(section=section,
+                    captions=[{'left': 100, 'top': 760, 'right': 600, 'bottom': 960}],
+                    protect_camera_panel=False)
+                self.assertFalse(result['approved'])
+                self.assertIn('caption_overlaps_head', result['issues'])
+
+    def test_partially_cropped_additional_head_is_not_enough_evidence(self):
+        section = self.with_head()
+        section['protected_regions'] = [
+            {'x': 50, 'y': 200, 'w': 100, 'h': 100, 'kind': 'face', 'space': 'source'}]
+        result = self.inspect(section=section, protect_camera_panel=False)
+        self.assertFalse(result['approved'])
+        self.assertIn('missing_or_invalid_head_evidence', result['issues'])
+
+    def test_only_active_caption_bounds_are_checked_against_heads(self):
+        result = self.inspect(section=self.with_head(), captions=[
+            {'left': 300, 'top': 100, 'right': 800, 'bottom': 300, 'start': 3, 'end': 4}],
+            protect_camera_panel=False)
+        self.assertTrue(result['approved'], result)
+
+    def test_static_policy_preserves_minimum_camera_comparison_area(self):
+        result = self.inspect(section=self.with_head((300, 50, 700, 100)),
+            captions=[{'left': 0, 'top': 140, 'right': 1080, 'bottom': 640}],
+            protect_camera_panel=False)
+        self.assertFalse(result['approved'])
+        self.assertIn('camera_insufficient_unmasked_area', result['issues'])
+
+    def test_static_policy_still_rejects_active_pulse_and_wrong_camera_render(self):
+        section = self.with_head()
+        pulse = self.inspect(section=section, pulses=[.9], protect_camera_panel=False)
+        self.assertFalse(pulse['approved'])
+        self.assertIn('active_camera_pulse', pulse['issues'])
+        wrong = copy.deepcopy(self.section)
+        wrong['layout']['camera']['x'] = 200
+        self.render(wrong).save(self.final_path, quality=90)
+        mismatch = self.inspect(section=section, protect_camera_panel=False)
+        self.assertFalse(mismatch['approved'])
+        self.assertIn('camera_mismatch', mismatch['issues'])
+
+    def test_static_policy_must_be_an_explicit_boolean(self):
+        for value in (0, 1, None, 'false'):
+            with self.subTest(value=value):
+                result = self.inspect(section=self.with_head(), protect_camera_panel=value)
+                self.assertFalse(result['approved'])
+                self.assertIn('invalid_input', result['issues'])
 
     def test_active_pulse_is_explicitly_unknown_while_main_is_still_checked(self):
         result = self.inspect(pulses=[.9])

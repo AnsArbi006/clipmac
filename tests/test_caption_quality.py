@@ -471,6 +471,91 @@ class DynamicCaptionPositionTests(unittest.TestCase):
         self.assertIsNone(_minimal_anchor_path([{850}, set(), {1390}], (850, 1120, 1390, 1580)))
 
 
+class StaticCameraCaptionTests(unittest.TestCase):
+    def setUp(self):
+        patcher = patch.object(captions, 'font', side_effect=FakeFont)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.value = section(regions=[output_region(0, 640, 1080, 1280)])
+        self.value['face'] = {'x': 100 / 1920, 'y': 20 / 1080,
+                              'w': 100 / 1920, 'h': 80 / 1080}
+
+    def place(self, value=None, **kwargs):
+        return choose_caption_position([self.value if value is None else value], 1920, 1080,
+            transcript=kwargs.pop('transcript', transcript('Test')), **kwargs)
+
+    def test_static_background_can_fit_without_covering_head_or_main(self):
+        saved = copy.deepcopy(self.value)
+        legacy = self.place()
+        result = self.place(protect_camera_panel=False)
+        self.assertFalse(legacy['accepted'])
+        self.assertEqual(legacy['camera_protection'], 'full_panel')
+        self.assertEqual(legacy['anchor_search'], 'legacy_four_v1')
+        self.assertEqual(legacy['candidate_count'], 4)
+        self.assertTrue(result['accepted'])
+        self.assertEqual(result['camera_protection'], 'validated_heads_static')
+        self.assertEqual(result['anchor_search'], 'protected_region_edges_v1')
+        self.assertNotIn(result['center_y'], (850, 1120, 1390, 1580))
+        box = result['time_bounds'][0]
+        head_bottom = (20 + 80) * 640 / 240
+        self.assertGreaterEqual(box['y'], head_bottom + 16)
+        self.assertLessEqual(box['y'] + box['h'], 640 - 16)
+        self.assertEqual(result['clearance_px'], 16)
+        self.assertEqual(self.value, saved)
+        with tempfile.TemporaryDirectory() as directory:
+            written = captions.write_subtitles(Path(directory) / 'captions.ass', transcript('Test'),
+                center_y=result['center_y'], word_centers=result['word_centers'],
+                placement_events=result['placement_events'], max_duration=10)
+        actual = written['bounds'][0]
+        self.assertEqual((box['x'], box['y'], box['w'], box['h']),
+                         (actual['left'], actual['top'], actual['width'], actual['height']))
+
+    def test_old_anchors_are_used_before_additional_static_positions(self):
+        value = copy.deepcopy(self.value)
+        value['protected_regions'] = []
+        result = self.place(value, protect_camera_panel=False)
+        self.assertTrue(result['accepted'])
+        self.assertEqual(result['center_y'], 850)
+        self.assertEqual(result['candidate_count'], 4)
+        self.assertEqual(result['anchor_search'], 'legacy_four_v1')
+
+    def test_missing_full_head_cannot_enable_background_placement(self):
+        value = copy.deepcopy(self.value)
+        value['face'] = None
+        result = self.place(value, protect_camera_panel=False)
+        self.assertFalse(result['accepted'])
+        self.assertIn('missing_head_region', {i['code'] for i in result['issues']})
+
+    def test_head_filling_camera_leaves_no_fake_free_background(self):
+        value = copy.deepcopy(self.value)
+        value['face'] = {'x': 0, 'y': 0, 'w': 400 / 1920, 'h': 240 / 1080}
+        result = self.place(value, protect_camera_panel=False)
+        self.assertFalse(result['accepted'])
+        self.assertIn('no_safe_caption_position', {i['code'] for i in result['issues']})
+
+    def test_additional_head_or_hat_region_is_still_protected(self):
+        value = copy.deepcopy(self.value)
+        value['protected_regions'].append({**output_region(0, 270, 1080, 370), 'kind': 'face'})
+        self.assertFalse(self.place(value, protect_camera_panel=False)['accepted'])
+
+    def test_static_mode_does_not_bypass_invalid_word_times_or_cropped_head(self):
+        self.assertFalse(self.place(protect_camera_panel=False,
+                                    transcript=transcript('Test', offset=11))['accepted'])
+        value = copy.deepcopy(self.value)
+        value['face']['w'] = 500 / 1920
+        result = self.place(value, protect_camera_panel=False)
+        self.assertFalse(result['accepted'])
+        self.assertIn('face_partially_cropped', {i['code'] for i in result['issues']})
+
+    def test_camera_protection_requires_a_real_boolean(self):
+        for flag in (1, 0, 'false', None, {}):
+            with self.subTest(flag=flag):
+                result = self.place(protect_camera_panel=flag)
+                self.assertFalse(result['accepted'])
+                self.assertEqual(result['camera_protection'], 'invalid')
+                self.assertIn('invalid_camera_protection', {i['code'] for i in result['issues']})
+
+
 class BoundedCaptionRenderTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()

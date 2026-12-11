@@ -317,7 +317,21 @@ def _minimal_anchor_path(allowed, anchors):
     return list(reversed(result))
 
 
-def choose_caption_position(timeline, source_width, source_height, *, transcript=None):
+def choose_caption_position(timeline, source_width, source_height, *, transcript=None,
+                            protect_camera_panel=True):
+    """Legacy panel protection by default; static cameras may protect heads.
+
+    The static mode requires a complete validated head in every split section.
+    It tries the legacy four anchors first, including their word/event paths,
+    before considering additional anchors derived from actual protected edges.
+    """
+    return _choose_caption_position(timeline, source_width, source_height,
+        transcript=transcript, protect_camera_panel=protect_camera_panel,
+        anchors=(850, 1120, 1390, 1580), allow_extra_search=protect_camera_panel is False)
+
+
+def _choose_caption_position(timeline, source_width, source_height, *, transcript,
+                             protect_camera_panel, anchors, allow_extra_search):
     """Prefer one safe Style-C anchor, then the fewest safe word-level changes.
 
     Every section must declare ``protected_regions`` (even if explicitly empty).
@@ -335,6 +349,8 @@ def choose_caption_position(timeline, source_width, source_height, *, transcript
     def failure(code, message):
         issues.append({"code": code, "severity": "error", "message": message})
 
+    if type(protect_camera_panel) is not bool:
+        failure("invalid_camera_protection", "Kameraschutz muss ausdrücklich aktiviert oder deaktiviert sein.")
     if width is None or height is None or width <= 0 or height <= 0:
         failure("invalid_source_dimensions", "Quellabmessungen sind ungültig.")
     if not isinstance(timeline, list) or not timeline:
@@ -362,9 +378,12 @@ def choose_caption_position(timeline, source_width, source_height, *, transcript
             if camera_height not in (640, 960) or camera is None:
                 failure("invalid_camera_layout", "Facecam-Ausschnitt ist ungültig.")
                 continue
-            # Never cover the camera panel, even during an optional zoom pulse.
-            protected.append({"x": 0, "y": 0, "w": 1080, "h": camera_height,
-                              "start": start, "end": end})
+            if protect_camera_panel:
+                # Legacy mode also covers possible camera zoom pulses.
+                protected.append({"x": 0, "y": 0, "w": 1080, "h": camera_height,
+                                  "start": start, "end": end})
+            elif section.get('face') is None:
+                failure("missing_head_region", "Statische Kamera benötigt einen vollständigen geprüften Kopfschutzbereich.")
         if content is None:
             failure("invalid_content_layout", "Hauptausschnitt ist ungültig.")
             continue
@@ -418,7 +437,7 @@ def choose_caption_position(timeline, source_width, source_height, *, transcript
         if not audit['accepted']:
             failure("invalid_caption_transcript", "Untertitel bestehen die Zeit- und Plausibilitätsprüfung nicht.")
         else:
-            from .captions import normalized_words, word_layout
+            from .captions import _caption_center, normalized_words, word_layout
             try:
                 words = normalized_words(transcript)
                 limit = math.floor(previous_end * 100 + 1e-8) / 100
@@ -455,8 +474,8 @@ def choose_caption_position(timeline, source_width, source_height, *, transcript
         return not any(simultaneous(region) and overlaps(box, region) for region in protected)
 
     if not issues:
-        anchors = (850, 1120, 1390, 1580)
         candidate_boxes = {}
+        painted_words = {}
         for center_y in anchors:
             if events is None:
                 boxes = [{"x": 80, "y": center_y - 190, "w": 880, "h": 440,
@@ -464,9 +483,14 @@ def choose_caption_position(timeline, source_width, source_height, *, transcript
             else:
                 boxes = []
                 try:
-                    for word, start, end in events:
-                        painted = word_layout(word, center_y=center_y)
-                        boxes.append({'x': painted['left'], 'y': painted['top'],
+                    _caption_center(center_y)
+                    for i, (word, start, end) in enumerate(events):
+                        if i not in painted_words:
+                            painted_words[i] = word_layout(word, center_y=850)
+                        painted = painted_words[i]
+                        # Anchor translation does not change font, animation,
+                        # painted extent, word time or the renderer's safe area.
+                        boxes.append({'x': painted['left'], 'y': painted['top'] + center_y - 850,
                                       'w': painted['right'] - painted['left'],
                                       'h': painted['bottom'] - painted['top'],
                                       'start': start, 'end': end, 'word': word['word']})
@@ -531,10 +555,40 @@ def choose_caption_position(timeline, source_width, source_height, *, transcript
                       'w': max(box['x'] + box['w'] for box in boxes) - x,
                       'h': max(box['y'] + box['h'] for box in boxes) - y}
         if selected is None and not issues:
+            if allow_extra_search and events is not None:
+                extra = set()
+                # Each valid vertical interval starts/ends at a protected edge
+                # plus the unchanged clearance and actual animated word extent.
+                # Integer anchors within existing renderer bounds form a finite
+                # set; no per-clip position, font shrinking or gap relaxation.
+                for box in candidate_boxes[850]:
+                    for region in protected:
+                        if (box['x'] >= region['x'] + region['w'] + 16 or
+                                box['x'] + box['w'] <= region['x'] - 16):
+                            continue
+                        positions = (math.ceil(region['y'] + region['h'] + 16 - (box['y'] - 850)),
+                                     math.floor(region['y'] - 16 - (box['y'] + box['h'] - 850)))
+                        for position in positions:
+                            try:
+                                _caption_center(position)
+                            except ValueError:
+                                continue
+                            if position not in anchors:
+                                extra.add(position)
+                if extra:
+                    expanded = anchors + tuple(sorted(extra, key=lambda value: (abs(value - 850), value)))
+                    result = _choose_caption_position(timeline, source_width, source_height,
+                        transcript=transcript, protect_camera_panel=protect_camera_panel,
+                        anchors=expanded, allow_extra_search=False)
+                    result['anchor_search'] = 'protected_region_edges_v1'
+                    return result
             failure("no_safe_caption_position", "Mindestens ein Untertitelwort hat keinen sicheren Platz in allen gleichzeitig sichtbaren Szenen.")
     return {"version": VERSION, "accepted": not issues, "center_y": selected, "bounds": bounds,
             "time_bounds": time_bounds, "word_centers": word_centers, "clearance_px": 16,
             "placement_events": placement_events,
+            "camera_protection": ('full_panel' if protect_camera_panel is True else
+                                  'validated_heads_static' if protect_camera_panel is False else 'invalid'),
+            "anchor_search": 'legacy_four_v1', "candidate_count": len(anchors),
             "temporal_policy": 'rendered_30fps_frames' if frame_exact else 'continuous_intervals',
             "anchor_changes": sum(a['center_y'] != b['center_y']
                                   for a, b in zip(placement_events or [], (placement_events or [])[1:])),

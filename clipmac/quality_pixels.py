@@ -26,6 +26,7 @@ MIN_VALID_FRACTION = .60       # Avoid approving a mostly masked comparison.
 BLUR_RADIUS = 1.0             # Suppress JPEG and downsample/upsample detail.
 FRAME_MARGIN = 1 / 30
 PULSE_DURATION = .4           # 0.1 s attack + 0.3 s release in layout.py.
+HEAD_CLEARANCE = 16          # Canonical 1080x1920 output pixels.
 
 
 def _number(value):
@@ -90,6 +91,59 @@ def _caption_rectangles(bounds, at):
     return result
 
 
+def _contains(outer, inner):
+    return (outer[0] <= inner[0]+1e-6 and outer[1] <= inner[1]+1e-6
+            and outer[2]+1e-6 >= inner[2] and outer[3]+1e-6 >= inner[3])
+
+
+def _project(region, crop, output_y, output_height):
+    left, top = max(region[0], crop[0]), max(region[1], crop[1])
+    right, bottom = min(region[2], crop[2]), min(region[3], crop[3])
+    if left >= right or top >= bottom:
+        return None
+    return ((left-crop[0])*1080/(crop[2]-crop[0]),
+            output_y+(top-crop[1])*output_height/(crop[3]-crop[1]),
+            (right-crop[0])*1080/(crop[2]-crop[0]),
+            output_y+(bottom-crop[1])*output_height/(crop[3]-crop[1]))
+
+
+def _head_rectangles(section, camera, content, width, height):
+    # Opting out of the blanket panel ban requires an explicit complete camera
+    # head. A merely visible intersection is not proof of an uncropped head.
+    normalized = _rect(section.get('face'), 1, 1)
+    primary = tuple(value*scale for value, scale in zip(normalized, (width, height, width, height)))
+    if not _contains(camera, primary):
+        raise ValueError('Camera head is not completely inside its selected crop.')
+    declared = section.get('protected_regions')
+    if not isinstance(declared, list) or len(declared) > 1000:
+        raise ValueError('Missing or excessive protected-region evidence.')
+    source_heads, output_heads = [primary], []
+    for region in declared:
+        if (not isinstance(region, dict) or region.get('kind') not in {'face', 'content'}
+                or region.get('space') not in {'source', 'output'}):
+            raise ValueError('Invalid protected-region evidence.')
+        if region['kind'] != 'face':
+            continue  # Main-content clearance remains the caption-placement gate.
+        if region['space'] == 'output':
+            output_heads.append(_rect(region, 1080, 1920))
+        else:
+            head = _rect(region, width, height)
+            if not any(_contains(crop, head) for crop in (camera, content)):
+                raise ValueError('Additional head is not completely visible in either panel.')
+            source_heads.append(head)
+    for head in source_heads:
+        for crop, output_y, output_height in ((camera, 0, 640), (content, 640, 1280)):
+            projected = _project(head, crop, output_y, output_height)
+            if projected is not None:
+                output_heads.append(projected)
+    return output_heads
+
+
+def _overlaps_head(caption, head):
+    return (caption[0] < head[2]+HEAD_CLEARANCE and caption[2] > head[0]-HEAD_CLEARANCE
+            and caption[1] < head[3]+HEAD_CLEARANCE and caption[3] > head[1]-HEAD_CLEARANCE)
+
+
 def _mask(size, output_y, output_height, captions):
     width, height = size
     result = np.ones((height, width), dtype=bool)
@@ -143,12 +197,15 @@ def _score(reference, rendered, mask):
 
 
 def inspect_pixels(source_jpeg, final_jpeg, section, source_width, source_height,
-                   caption_bounds, punch_ins, time):
+                   caption_bounds, punch_ins, time, *, protect_camera_panel=True):
     """Compare a split render with exactly the selected source crops.
 
     ``section`` is a layout-timeline section; crops use original source pixels.
     Images are corresponding source/final samples, already resized to <=960px.
     ``caption_bounds`` is the list from caption-layout.json (1080x1920 units).
+    The default forbids captions anywhere in the camera panel. Explicit False
+    permits free areas only with complete head evidence and16px clearance to
+    every declared visible head; active camera pulses remain unsupported.
     On invalid input or insufficient evidence, return approved=False and codes;
     never infer missing bounds, ignore active zoom, or treat a flat match as proof.
     """
@@ -156,7 +213,8 @@ def inspect_pixels(source_jpeg, final_jpeg, section, source_width, source_height
               'content': _empty_panel(), 'issues': [],
               'scope': 'selected_crop_pixel_consistency_not_semantic_quality',
               'thresholds': {'max_mae': MAX_MAE, 'min_correlation': MIN_CORRELATION,
-                             'min_stddev': MIN_STDDEV, 'min_valid_fraction': MIN_VALID_FRACTION}}
+                             'min_stddev': MIN_STDDEV, 'min_valid_fraction': MIN_VALID_FRACTION,
+                             'head_clearance_px': HEAD_CLEARANCE}}
     try:
         at, width, height = _number(time), _number(source_width), _number(source_height)
         if min(width, height) <= 0 or at < 0 or not isinstance(section, dict):
@@ -169,8 +227,20 @@ def inspect_pixels(source_jpeg, final_jpeg, section, source_width, source_height
             raise ValueError('Expected 640/1280 split layout.')
         camera, content = _rect(layout.get('camera'), width, height), _rect(layout.get('content'), width, height)
         captions = _caption_rectangles(caption_bounds, at)
-        if any(top < 640 for _, top, _, _ in captions):
-            result['issues'].append('caption_in_camera')
+        if type(protect_camera_panel) is not bool:
+            raise ValueError('Camera-protection policy must be explicit boolean.')
+        result['caption_policy'] = 'whole_camera_panel' if protect_camera_panel else 'static_camera_head_clearance'
+        if protect_camera_panel:
+            if any(top < 640 for _, top, _, _ in captions):
+                result['issues'].append('caption_in_camera')
+        else:
+            try:
+                heads = _head_rectangles(section, camera, content, width, height)
+            except (ValueError, TypeError, KeyError, OverflowError):
+                result['issues'].append('missing_or_invalid_head_evidence')
+                return result
+            if any(_overlaps_head(caption, head) for caption in captions for head in heads):
+                result['issues'].append('caption_overlaps_head')
         if not isinstance(punch_ins, (list, tuple)) or len(punch_ins) > 20:
             raise ValueError('Invalid camera-pulse data.')
         pulses = [_number(p) for p in punch_ins]
