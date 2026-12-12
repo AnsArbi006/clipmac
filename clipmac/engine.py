@@ -37,6 +37,7 @@ class Engine:
     def launch(self):
         if DEVELOPMENT:
             return
+        self.restore_publishing_plan()
         for name, work in (("Suche/Schnitt", self._process_loop), ("Upload", self._publish_loop),
                            ("Feedback", self._feedback_loop), ("Statistik", self._performance_loop)):
             threading.Thread(target=self._supervise, args=(name, work), daemon=True).start()
@@ -108,6 +109,9 @@ class Engine:
 
     def start(self):
         require_live("Automatische Veröffentlichung")
+        from . import publishing_plan
+        if publishing_plan.installed(self.store):
+            return self.start_publishing_plan()
         configs = profiles.configs()
         creds = secrets()
         if any(c.get("streamers") for c in configs) and (not creds.get("client_id") or not creds.get("client_secret")):
@@ -118,9 +122,58 @@ class Engine:
         self.scan_requested.set()
         self.store.log("Automatik gestartet. Clips werden lokal vorbereitet; Upload nur mit verbundenem YouTube-Kanal.")
 
-    def pause(self):
+    def pause(self, *, persist=True):
         self.active.clear()
+        if persist:
+            from .publishing_plan import pause
+            pause(self.store)
         self.store.log("Automatik pausiert. Ein bereits laufender Schnitt oder Upload wird noch abgeschlossen.")
+
+    def restore_publishing_plan(self):
+        # Only launch(), never an offline Engine helper, restores explicit intent.
+        from .publishing_plan import refresh
+        plan = refresh(self.store, recovering=True)
+        if plan and plan['enabled']:
+            self.active.set()
+            self.stage = "Gespeicherter Veröffentlichungsplan aktiv"
+
+    def start_publishing_plan(self):
+        require_live("Geplante Veröffentlichung")
+        from . import publishing_plan
+        plan = publishing_plan.installed(self.store)
+        cfg = profiles.config_for(plan['channel_id']) if plan else None
+        if not cfg:
+            raise ValueError("Kein Veröffentlichungsplan mit verbundenem Zielprofil vorhanden.")
+        result = publishing_plan.start(self.store, cfg)
+        self.active.set()
+        self.stage = "Veröffentlichungsplan aktiv"
+        self.store.log("Gespeicherter Veröffentlichungsplan gestartet; nur ausgewählte Clips, keine Sammelnachholung.")
+        return result
+
+    def process_planned(self):
+        from . import publishing_plan
+        plan = publishing_plan.refresh(self.store)
+        if not plan or not plan['enabled']:
+            self.active.clear()
+            self.stage = "Veröffentlichungsplan pausiert oder abgeschlossen"
+            return
+        cfg = profiles.config_for(plan['channel_id'])
+        if not cfg or not cfg.get('enabled', True) or not cfg.get('publish_enabled'):
+            self.stage = "Plan wartet auf aktiviertes Zielprofil"
+            return
+        publishing_plan.bind_ready(self.store, cfg)
+        job = publishing_plan.prepare_one(self.store, cfg)
+        if job:
+            try:
+                self.process_one(job, cfg)
+            finally:
+                publishing_plan.finish_preparation(self.store, job['id'])
+            publishing_plan.bind_ready(self.store, cfg)
+        else:
+            self.stage = "Veröffentlichungsplan: warte auf nächsten Termin"
+        plan = publishing_plan.refresh(self.store)
+        if plan and not plan['enabled']:
+            self.active.clear()
 
     def discover(self, top_per_streamer=None, cfg=None):
         require_live("Twitch-Abfrage")
@@ -334,6 +387,9 @@ class Engine:
             self.store.log(f"Clip {clip['id']} fehlgeschlagen: {str(exc)[:400]}")
 
     def process_cycle(self):
+        from .publishing_plan import installed
+        if installed(self.store):
+            return self.process_planned()
         configs = profiles.configs()
         if not configs:
             self.stage = "Kein Kanalprofil aktiviert"
@@ -398,7 +454,9 @@ class Engine:
         cfg = cfg or settings()
         if not self.active.is_set() or not cfg.get("enabled", True) or not cfg["publish_enabled"] or not cfg["channel_id"]:
             return
-        self.hold_ineligible(cfg)
+        from .publishing_plan import installed
+        if not installed(self.store):
+            self.hold_ineligible(cfg)
         job = self.store.ready_to_publish(time.time(), cfg["publish_interval_minutes"], cfg)
         if not job:
             return
@@ -521,7 +579,19 @@ class Engine:
             self.channel_errors.pop(owner + ":upload", None)
 
     def publish_cycle(self):
-        configs = profiles.configs()
+        from . import publishing_plan
+        plan = publishing_plan.refresh(self.store)
+        if plan:
+            if not plan['enabled'] or not self.active.is_set():
+                if not plan['enabled']:
+                    self.active.clear()
+                return
+            cfg = profiles.config_for(plan['channel_id'])
+            configs = [cfg] if cfg and cfg.get('enabled', True) and cfg.get('publish_enabled') else []
+            if configs:
+                publishing_plan.bind_ready(self.store, cfg)
+        else:
+            configs = profiles.configs()
         if not self.active.is_set() or not configs:
             return
         offset = self.publish_cursor % len(configs)
@@ -588,9 +658,11 @@ class Engine:
         selected = settings()
         cfg = profiles.config_for(selected.get("channel_id")) or selected
         from .scheduling import batch_snapshot
+        from .publishing_plan import snapshot as plan_snapshot
         from .learning import dashboard_learning
         reports = [{k: v for k, v in report.items() if k != "snapshot"} for report in self.store.report_rows()]
         return {"settings": cfg, "active": self.active.is_set(), "stage": self.stage,
+                "publishing_plan": plan_snapshot(self.store),
                 "reports": reports, "worker_errors": dict(self.worker_errors), "channel_errors": dict(self.channel_errors), "scan_times": dict(self.scan_times),
                 "learning": dashboard_learning(self.store),
                 "publish_stage": self.publish_stage, "last_scan": self.last_scan,

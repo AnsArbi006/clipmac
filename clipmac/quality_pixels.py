@@ -64,7 +64,7 @@ def _empty_panel():
             'reference_stddev': None, 'render_stddev': None, 'alignment': None}
 
 
-def _caption_rectangles(bounds, at):
+def _caption_rectangles(bounds, at, *, section_window=None):
     if not isinstance(bounds, list) or len(bounds) > MAX_CAPTION_BOUNDS:
         raise ValueError('Missing or excessive caption bounds.')
     result = []
@@ -86,6 +86,13 @@ def _caption_rectangles(bounds, at):
             # A requested extraction time can land on either adjacent 30fps
             # frame; mask the union within one frame on both sides.
             if not start - FRAME_MARGIN <= at <= end + FRAME_MARGIN:
+                continue
+            # Masking needs both adjacent frames, but a head from this layout
+            # section cannot collide with text that ended in the previous one.
+            # Keep the one-frame margin within the section and half-open event
+            # boundaries across sections, matching the caption-placement gate.
+            if section_window is not None and not (
+                    max(start, section_window[0]) < min(end, section_window[1])):
                 continue
         result.append((left, top, right, bottom))
     return result
@@ -239,7 +246,8 @@ def inspect_pixels(source_jpeg, final_jpeg, section, source_width, source_height
             except (ValueError, TypeError, KeyError, OverflowError):
                 result['issues'].append('missing_or_invalid_head_evidence')
                 return result
-            if any(_overlaps_head(caption, head) for caption in captions for head in heads):
+            co_visible_captions = _caption_rectangles(caption_bounds, at, section_window=(start, end))
+            if any(_overlaps_head(caption, head) for caption in co_visible_captions for head in heads):
                 result['issues'].append('caption_overlaps_head')
         if not isinstance(punch_ins, (list, tuple)) or len(punch_ins) > 20:
             raise ValueError('Invalid camera-pulse data.')

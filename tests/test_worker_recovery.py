@@ -18,7 +18,7 @@ class RecoveryTests(unittest.TestCase):
   e=Engine.__new__(Engine);e.active=Mock();e.active.is_set.return_value=True
   e.store=Mock();e.hold_ineligible=Mock()
   e.store.ready_to_publish.return_value={'id':'missing','clip':{},'result':{'file':'/nonexistent/clipmac-test.mp4'}}
-  with patch('clipmac.engine.settings',return_value={'publish_enabled':True,'channel_id':'test','publish_interval_minutes':30}), patch('clipmac.telegram_review.approved',return_value=True), patch('clipmac.publisher.service_for_channel') as auth:
+  with patch('clipmac.engine.settings',return_value={'publish_enabled':True,'channel_id':'test','publish_interval_minutes':30}), patch('clipmac.telegram_review.approved',return_value=True), patch('clipmac.publisher.service_for_channel') as auth, patch('clipmac.publishing_plan.installed',return_value=None):
    e.publish_one()
   auth.assert_not_called()
   e.store.transition.assert_called_once_with('missing','ready','queued')

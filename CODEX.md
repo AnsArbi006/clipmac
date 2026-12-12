@@ -1,6 +1,12 @@
 # ClipMac – Übergabe für den nächsten Codex-Chat
 
-## Aktueller Abnahmestand: zwei Einzeluploads, Automatik pausiert
+## Aktueller Auftrag: gespeicherter Veröffentlichungsplan (CM-025)
+
+Stand 12.12.2026: Der Betreiber hat einen mehrtägigen Plan aus unveröffentlichten Bibliotheksclips beauftragt. CM-025 ergänzt eine konkrete, dauerhaft gespeicherte Auswahl mit festen Zeitfenstern, Wiederaufnahme nach Serverneustart und Einzelhaltung fehlerhafter Clips. Die freie Suchautomatik bleibt von diesem begrenzten Plan getrennt. Bestehende Tages-, Quellen-, Stunden-, Qualitäts-, Eigentums- und Duplikatsprüfungen bleiben verpflichtend.
+
+Implementierung und synthetische Abnahme laufen auf `task/CM-025-publishing-plan`; produktiver Aktivierungs- und Uploadnachweis werden nach Abschluss in [docs/PUBLISHING-PLAN.md](docs/PUBLISHING-PLAN.md) dokumentiert. Kein Merge. Historische Betriebsangaben weiter unten beschreiben ihren jeweiligen Zeitpunkt.
+
+## Historischer Abnahmestand vom 11.12.: zwei Einzeluploads
 
 Stand 11.12.2026: **Die allgemeine Veröffentlichungsautomatik bleibt pausiert.** Ein Wasser-Clip bestand 15 technische Pixelprüfungen, fiel aber bei der visuellen Abnahme durch: zu großer Kameracrop mit Browser-/Chatfläche und übersehene eingebrannte Quelluntertitel führten zu doppeltem Text. Dieser belegte falsche positive Qualitätsbefund bleibt durch einen offenen Problembericht gesperrt. Die technische Umsetzung ist noch keine zuverlässige autonome Schnittfreigabe.
 

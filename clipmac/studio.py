@@ -1,11 +1,45 @@
-"""Read-only studio view. All future times are estimates, never reservations."""
+"""Read-only studio view: saved publication windows and legacy estimates."""
 import time
 from .content_policy import rejection_reason, facecam_reason
 from .daily_limit import day_window
 from .quality_gate import rejection_reason as quality_reason
 
 
+def saved_plan(state, account_state):
+    """Present only the explicitly installed plan; never invent future slots."""
+    plan = state.get('publishing_plan') or {}
+    if not plan.get('exists'):
+        return None
+    owner = plan.get('channel_id', '')
+    titles = {a['id']: a['title'] for a in account_state.get('items', [])}
+    target_title = titles.get(owner, owner or 'Zielkanal fehlt')
+    jobs = {job['id']: job for job in state.get('jobs', [])}
+    rows = []
+    for entry in plan.get('entries', []):
+        job = jobs.get(entry['clip_id'], {})
+        clip, result = job.get('clip', {}), job.get('result', {})
+        rows.append({'id': entry['clip_id'],
+                     'title': entry.get('title') or result.get('metadata', {}).get('title') or clip.get('title') or entry['clip_id'],
+                     'streamer': entry.get('streamer') or clip.get('broadcaster_name', ''),
+                     'thumbnail_url': entry.get('thumbnail') or clip.get('thumbnail_url', ''),
+                     'status': entry['status'], 'processing_status': job.get('status', ''),
+                     'reason': entry.get('reason', ''),
+                     'target_channel_id': owner, 'target_channel_title': target_title,
+                     'scheduled_at': entry['scheduled_at'], 'expires_at': entry['expires_at'],
+                     'estimated_at': None, 'published_at': job.get('published') or None,
+                     'youtube_id': entry.get('youtube_id', ''), 'fixed': True})
+    rows.sort(key=lambda row: (row['scheduled_at'], row['id']))
+    return {'id': plan.get('id'), 'fixed': True, 'estimated': False,
+            'items': rows, 'target_channel_id': owner, 'target_channel_title': target_title,
+            'status': plan.get('status', 'paused'), 'counts': plan.get('counts', {}),
+            'paused': not plan.get('enabled', False), 'next_window_at': plan.get('next_at'),
+            'timezone': 'Europe/Berlin'}
+
+
 def build_plan(state, account_state, now=None):
+    stored = saved_plan(state, account_state)
+    if stored is not None:
+        return stored
     now = time.time() if now is None else now
     cfg = state['settings']
     active = cfg.get('channel_id', '')
@@ -136,7 +170,14 @@ def snapshot(state, store=None):
     from .reports import daily_report
     account_state = accounts.snapshot()
     channel_profiles = profiles.list_profiles()
-    if not store or not channel_profiles:
+    stored = saved_plan(state, account_state)
+    if stored is not None:
+        if store:
+            for profile in channel_profiles:
+                cfg = {**state['settings'], **profile, 'channel_id': profile['channel_id']}
+                profile['daily_publish'] = store.daily_publish_status(cfg, time.time())
+        plan = stored
+    elif not store or not channel_profiles:
         plan = build_plan(state, account_state)
     else:
         from .scheduling import batch_snapshot

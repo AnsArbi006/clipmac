@@ -1,6 +1,12 @@
 # ClipMac – Arbeitsaufträge für die Weiterentwicklung
 
-## Aktueller Abnahmestand: zwei Einzeluploads, Automatik pausiert
+## Aktueller Auftrag: gespeicherter Veröffentlichungsplan (CM-025)
+
+Stand 12.12.2026: Der Betreiber hat einen mehrtägigen Plan aus unveröffentlichten Bibliotheksclips beauftragt. CM-025 ergänzt eine konkrete, dauerhaft gespeicherte Auswahl mit festen Zeitfenstern, Wiederaufnahme nach Serverneustart und Einzelhaltung fehlerhafter Clips. Die freie Suchautomatik bleibt von diesem begrenzten Plan getrennt. Bestehende Tages-, Quellen-, Stunden-, Qualitäts-, Eigentums- und Duplikatsprüfungen bleiben verpflichtend.
+
+Implementierung und synthetische Abnahme laufen auf `task/CM-025-publishing-plan`; produktiver Aktivierungs- und Uploadnachweis werden nach Abschluss in [docs/PUBLISHING-PLAN.md](docs/PUBLISHING-PLAN.md) dokumentiert. Kein Merge. Historische Betriebsangaben weiter unten beschreiben ihren jeweiligen Zeitpunkt.
+
+## Historischer Abnahmestand vom 11.12.: zwei Einzeluploads
 
 Stand 11.12.2026: **Die allgemeine Veröffentlichungsautomatik bleibt pausiert.** Ein Wasser-Clip bestand 15 technische Pixelprüfungen, fiel aber bei der visuellen Abnahme durch: zu großer Kameracrop mit Browser-/Chatfläche und übersehene eingebrannte Quelluntertitel führten zu doppeltem Text. Dieser belegte falsche positive Qualitätsbefund bleibt durch einen offenen Problembericht gesperrt. Die technische Umsetzung ist noch keine zuverlässige autonome Schnittfreigabe.
 
@@ -54,6 +60,7 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 | CM-022 | P1 | Studio-Optik und Analytics-Aufbau | M | CM-021 | Zur Prüfung |
 | CM-023 | P1 | Geschützte Handyansicht und Veröffentlichungsstand | M | CM-022 | Zur Prüfung |
 | CM-024 | P0 | Automatische Quell-, Crop- und Untertitelprüfung vor Upload | L | CM-018, CM-019, CM-023 | Zur Prüfung |
+| CM-025 | P0 | Dauerhafter ausgewählter Veröffentlichungsplan mit Wiederaufnahme | M | CM-017, CM-024 | In Arbeit |
 
 **Aktueller Auftrag vom 10.12.2026: CM-024, richtige Facecam, sinnvollen Ausschnitt und plausible Untertitel für neue Clips automatisch prüfen und korrigieren. Branch `task/CM-024-automatic-quality`, [Draft-PR #16](https://github.com/AnsArbi006/clipmac/pull/16); am 11.12.2026 um 01:40 Berlin lokal bereitgestellt, frühe Geometrieprüfung um 01:54:10 nachgerüstet, kein Merge. Qualitäts-/Renderdurchlauf und CI auf `e599536` bestanden; zwei später separat beauftragte Einzeluploads sind mit richtigem Zielkonto und öffentlicher Sichtbarkeit bestätigt. Allgemeine Automatik bleibt nach belegter semantischer Fehlfreigabe pausiert; aktueller Einzelauftrag siehe oben.**
 

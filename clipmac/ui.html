@@ -209,10 +209,16 @@
 <div>
 <strong id="plan-next">Plan wird geladen …</strong>
 <p id="plan-explainer">Geschätzte Zeiten berücksichtigen den aktuellen Uploadplan.</p>
+<div id="plan-controls" class="plan-controls" hidden>
+<button type="button" class="primary" id="plan-start">Plan starten</button>
+<button type="button" id="plan-pause">Plan pausieren</button>
+<span id="plan-feedback" role="status" aria-live="polite"></span>
+</div>
 </div>
 </div>
 <div class="plan-toolbar">
 <div class="plan-tabs" role="group" aria-label="Veröffentlichungen filtern">
+<button type="button" data-plan-filter="all" aria-pressed="false">Alle Termine</button>
 <button type="button" data-plan-filter="upcoming" aria-pressed="true">Anstehend</button>
 <button type="button" data-plan-filter="published" aria-pressed="false">Veröffentlicht</button>
 <button type="button" data-plan-filter="blocked" aria-pressed="false">Prüfen</button>
@@ -227,7 +233,7 @@
 <div id="plan-items" class="plan-items" aria-live="polite">
 </div>
 <button type="button" id="plan-more" hidden>Weitere Einträge anzeigen</button>
-<p class="plan-footnote">Zeiten sind Schätzungen. Verarbeitung, Freigaben, Plattformlimits und ein schlafender Mac können sie verschieben.</p>
+<p class="plan-footnote" id="plan-footnote">Zeiten sind Schätzungen. Verarbeitung, Freigaben, Plattformlimits und ein schlafender Mac können sie verschieben.</p>
 </section>
 </section>
 <section id="view-library" class="studio-view" aria-label="Videobibliothek" hidden>
@@ -719,7 +725,7 @@ const $=id=>document.getElementById(id);
 function show(text){const dialog=document.querySelector('dialog[open]');let target=$('message');if(dialog){target=dialog.querySelector('.dialog-error');if(!target){target=el('p',undefined,'message dialog-error');target.setAttribute('role','alert');dialog.append(target)}}target.textContent=text;target.classList.add('show')}
 async function post(path,data={}){const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-ClipMac-Token':token},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Error(j.error||'Anfrage fehlgeschlagen');$('message').classList.remove('show');await refresh();return j}
 function action(id,fn){$(id).onclick=async()=>{const button=$(id);button.disabled=true;try{await fn()}catch(e){button.disabled=false;show(e.message)}}}
-action('start',()=>post('start'));action('pause',()=>post('pause'));action('scan',()=>post('scan'));action('youtube-connect',()=>post('youtube-connect'));
+action('start',()=>post(typeof studioLatest!=='undefined'&&studioLatest?.publishing_plan?.exists?'publishing-plan/start':'start'));action('pause',()=>post('pause'));action('scan',()=>post('scan'));action('youtube-connect',()=>post('youtube-connect'));
 $('settings').onsubmit=async e=>{e.preventDefault();try{await post('settings',{streamers:$('streamers').value.split(',').map(s=>s.trim()).filter(Boolean),top_per_streamer:Number($('top').value),selection_scope:$('selection-scope').value,publish_interval_minutes:Number($('interval').value),publish_batch_size:Number($('batch-size').value),publish_batch_interval_minutes:Number($('batch-gap').value),facecam:$('facecam').checked,facecam_share:Number($('facecam-share').value),publish_enabled:$('publish').checked})}catch(e){show(e.message)}};
 $('twitch').onsubmit=async e=>{e.preventDefault();try{await post('twitch',{client_id:$('client-id').value,client_secret:$('client-secret').value});$('client-secret').value='';$('client-id').value=''}catch(e){show(e.message)}};
 $('youtube-file').onchange=async()=>{try{const file=$('youtube-file').files[0];if(file)await post('youtube-client',JSON.parse(await file.text()))}catch(e){show(e.message)}};
