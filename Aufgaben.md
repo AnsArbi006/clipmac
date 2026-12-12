@@ -4,7 +4,7 @@
 
 Stand 12.12.2026: Der Betreiber hat einen mehrtägigen Plan aus unveröffentlichten Bibliotheksclips beauftragt. CM-025 ergänzt eine konkrete, dauerhaft gespeicherte Auswahl mit festen Zeitfenstern, Wiederaufnahme nach Serverneustart und Einzelhaltung fehlerhafter Clips. Die freie Suchautomatik bleibt von diesem begrenzten Plan getrennt. Bestehende Tages-, Quellen-, Stunden-, Qualitäts-, Eigentums- und Duplikatsprüfungen bleiben verpflichtend.
 
-Implementierung und synthetische Abnahme laufen auf `task/CM-025-publishing-plan`; produktiver Aktivierungs- und Uploadnachweis werden nach Abschluss in [docs/PUBLISHING-PLAN.md](docs/PUBLISHING-PLAN.md) dokumentiert. Kein Merge. Historische Betriebsangaben weiter unten beschreiben ihren jeweiligen Zeitpunkt.
+CM-025 ist **Zur Prüfung, lokal bereitgestellt und als begrenzter Plan aktiv**: [Draft-PR #17](https://github.com/AnsArbi006/clipmac/pull/17), Branch `task/CM-025-publishing-plan`, Code `d030819`, kein Merge. Am 12.12. wurden 18 konkrete Bibliotheksclips für den 12.–14.12. eingeplant, sechs pro Tag und je drei pro Quelle. Die Aktivierung wurde bei gestopptem Server gespeichert und beim anschließenden Start automatisch wieder aufgenommen. 645 Tests mit acht Skips sowie beide GitHub-CI-Läufe erfolgreich. Der erste regulär vom Plan ausgelöste Upload um 01:34 Berlin ist auf dem richtigen Kanal als öffentlich und vollständig verarbeitet bestätigt; ein anderer Clip blieb einzeln wegen unsicherer Untertitel zurück. Weitere Termine sind noch nicht abgenommen. Uploadstand und Grenzen: [docs/PUBLISHING-PLAN.md](docs/PUBLISHING-PLAN.md). Historische Betriebsangaben weiter unten beschreiben ihren jeweiligen Zeitpunkt.
 
 ## Historischer Abnahmestand vom 11.12.: zwei Einzeluploads
 
@@ -60,7 +60,7 @@ Aufwand ist relativ: S = klar begrenzte Änderung, M = mehrere Komponenten, L = 
 | CM-022 | P1 | Studio-Optik und Analytics-Aufbau | M | CM-021 | Zur Prüfung |
 | CM-023 | P1 | Geschützte Handyansicht und Veröffentlichungsstand | M | CM-022 | Zur Prüfung |
 | CM-024 | P0 | Automatische Quell-, Crop- und Untertitelprüfung vor Upload | L | CM-018, CM-019, CM-023 | Zur Prüfung |
-| CM-025 | P0 | Dauerhafter ausgewählter Veröffentlichungsplan mit Wiederaufnahme | M | CM-017, CM-024 | In Arbeit |
+| CM-025 | P0 | Dauerhafter ausgewählter Veröffentlichungsplan mit Wiederaufnahme | M | CM-017, CM-024 | Zur Prüfung |
 
 **Aktueller Auftrag vom 10.12.2026: CM-024, richtige Facecam, sinnvollen Ausschnitt und plausible Untertitel für neue Clips automatisch prüfen und korrigieren. Branch `task/CM-024-automatic-quality`, [Draft-PR #16](https://github.com/AnsArbi006/clipmac/pull/16); am 11.12.2026 um 01:40 Berlin lokal bereitgestellt, frühe Geometrieprüfung um 01:54:10 nachgerüstet, kein Merge. Qualitäts-/Renderdurchlauf und CI auf `e599536` bestanden; zwei später separat beauftragte Einzeluploads sind mit richtigem Zielkonto und öffentlicher Sichtbarkeit bestätigt. Allgemeine Automatik bleibt nach belegter semantischer Fehlfreigabe pausiert; aktueller Einzelauftrag siehe oben.**
 
@@ -395,3 +395,10 @@ CM-023-Abnahme: 408 Tests, acht bestehende Skips; GET-/Host-/Schreibsperren, fes
 3. Den offenen Wasser-Problembericht erhalten, semantisch falsche Kamerawahl und doppelte Quelluntertitel unabhängig absichern. Erst nach weiteren verschiedenartigen realen Qualitätsfällen die autonome Gesamtkette bewerten; unabhängiges Review und später gegebenenfalls Merge. Ein erfolgreicher Einzelclip beweist keine allgemeine Erkennungsquote oder garantierte Stundenleistung.
 
 Die Sonderfreigabe für bis zu zwei zusätzliche geprüfte Clips am 10.12.2026 wurde produktiv nicht aktiviert und ist abgelaufen. Zehn pro Tag, fünf je Quelle und drei pro Stunde bleiben verbindlich; keine historischen/gelöschten Jobs reaktivieren und keine Quittungen oder Sperren zurücksetzen.
+
+
+## CM-025 – Dauerhafter Veröffentlichungsplan
+
+Beauftragt am 12.12.2026, Code und additive Migration lokal bereitgestellt, [Draft-PR #17](https://github.com/AnsArbi006/clipmac/pull/17). Konkrete Bibliotheksauswahl für drei Tage statt vergessener flüchtiger Startzustände. Start/Pause, feste Zeitfenster, einzelne Qualitätszurückhaltungen und Wiederaufnahme aus gespeicherter Aktivierung geprüft. Details und Rückweg: [PUBLISHING-PLAN.md](docs/PUBLISHING-PLAN.md). Review und Merge bleiben offen.
+
+Weiter offen bei CM-024: optionale Sprachbeginn-Proben in `quality.sample_plan` hängen bei der derzeitigen exakten Typprüfung davon ab, ob Whisper-Zeitwerte als NumPy-Skalare im Speicher oder als normale Zahlen nach JSON-Lesen vorliegen. Ein lokaler Lauf reproduzierte 14 gegenüber 18 Proben bei identischer Videodatei und identischen Szenengrenzen. Pflicht-Szenengrenzen und Endproben blieben gleich. Numerische Normalisierung und Regressionstest ergänzen; keine Proben oder Sicherheitsschwellen zur Beschleunigung entfernen.

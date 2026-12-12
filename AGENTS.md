@@ -4,7 +4,7 @@
 
 Stand 12.12.2026: Der Betreiber hat einen mehrtägigen Plan aus unveröffentlichten Bibliotheksclips beauftragt. CM-025 ergänzt eine konkrete, dauerhaft gespeicherte Auswahl mit festen Zeitfenstern, Wiederaufnahme nach Serverneustart und Einzelhaltung fehlerhafter Clips. Die freie Suchautomatik bleibt von diesem begrenzten Plan getrennt. Bestehende Tages-, Quellen-, Stunden-, Qualitäts-, Eigentums- und Duplikatsprüfungen bleiben verpflichtend.
 
-Implementierung und synthetische Abnahme laufen auf `task/CM-025-publishing-plan`; produktiver Aktivierungs- und Uploadnachweis werden nach Abschluss in [docs/PUBLISHING-PLAN.md](docs/PUBLISHING-PLAN.md) dokumentiert. Kein Merge. Historische Betriebsangaben weiter unten beschreiben ihren jeweiligen Zeitpunkt.
+CM-025 ist **Zur Prüfung, lokal bereitgestellt und als begrenzter Plan aktiv**: [Draft-PR #17](https://github.com/AnsArbi006/clipmac/pull/17), Branch `task/CM-025-publishing-plan`, Code `d030819`, kein Merge. Am 12.12. wurden 18 konkrete Bibliotheksclips für den 12.–14.12. eingeplant, sechs pro Tag und je drei pro Quelle. Die Aktivierung wurde bei gestopptem Server gespeichert und beim anschließenden Start automatisch wieder aufgenommen. 645 Tests mit acht Skips sowie beide GitHub-CI-Läufe erfolgreich. Der erste regulär vom Plan ausgelöste Upload um 01:34 Berlin ist auf dem richtigen Kanal als öffentlich und vollständig verarbeitet bestätigt; ein anderer Clip blieb einzeln wegen unsicherer Untertitel zurück. Weitere Termine sind noch nicht abgenommen. Uploadstand und Grenzen: [docs/PUBLISHING-PLAN.md](docs/PUBLISHING-PLAN.md). Historische Betriebsangaben weiter unten beschreiben ihren jeweiligen Zeitpunkt.
 
 ## Historischer Abnahmestand vom 11.12.: zwei Einzeluploads
 
