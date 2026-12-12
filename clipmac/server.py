@@ -86,6 +86,9 @@ def serve(port=8768):
             if path == "/api/learning/export":
                 from .learning import learning_export
                 return self.send(learning_export(engine.store))
+            if path == "/api/publishing-plan":
+                from .publishing_plan import snapshot
+                return self.send(snapshot(engine.store))
             if path == "/api/telegram/state":
                 return self.send(telegram.snapshot())
             if path == "/telegram-ui.js":
@@ -219,6 +222,19 @@ def serve(port=8768):
                         profiles.save(channel_id, {k:v for k,v in body.items() if k != "channel_id"})
                         engine.scan_requested.set()
                     return self.send({"ok": True})
+                elif path == "/api/publishing-plan":
+                    from . import publishing_plan
+                    if engine.active.is_set():
+                        raise ValueError("Bitte die Automatik vor einer neuen Planung pausieren.")
+                    with engine.auth_lock:
+                        cfg = profiles.config_for(body.get("channel_id", ""))
+                        if not cfg:
+                            raise ValueError("Bitte einen verbundenen Zielkanal wählen.")
+                        result = publishing_plan.create(engine.store, cfg, body.get("entries"))
+                    return self.send(result)
+                elif path == "/api/publishing-plan/start":
+                    with engine.auth_lock:
+                        return self.send(engine.start_publishing_plan())
                 elif path == "/api/jobs/schedule":
                     engine.store.schedule(body.get("id"), body.get("not_before"))
                     return self.send({"ok": True})
@@ -313,7 +329,8 @@ def serve(port=8768):
         tiktok.launch()
         telegram.launch()
         insights.start()
-    engine.store.log(f"ClipMac bereit: http://127.0.0.1:{port} – Automatik ist pausiert.")
+    engine.store.log(f"ClipMac bereit: http://127.0.0.1:{port} – " +
+                     ("gespeicherter Veröffentlichungsplan aktiv." if engine.active.is_set() else "Automatik ist pausiert."))
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
@@ -323,7 +340,7 @@ def serve(port=8768):
         telegram.stop.set()
         tiktok.stop()
         tiktok.shutdown.set()
-        engine.pause()
+        engine.pause(persist=False)
         engine.shutdown.set()
         httpd.server_close()
         if sleep_guard:

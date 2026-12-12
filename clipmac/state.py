@@ -188,6 +188,9 @@ class Store:
                 db.execute("ALTER TABLE jobs ADD COLUMN not_before REAL NOT NULL DEFAULT 0")
             if "streamer_login" not in {r[1] for r in db.execute("PRAGMA table_info(publication_ledger)")}:
                 db.execute("ALTER TABLE publication_ledger ADD COLUMN streamer_login TEXT NOT NULL DEFAULT ''")
+        from .publishing_plan import initialize as initialize_plan
+        with self.db() as db:
+            initialize_plan(db)
         self.bind_unassigned(settings().get("channel_id", ""))
         from .daily_limit import migrate
         with self.db() as db:
@@ -285,6 +288,9 @@ class Store:
                     return False
                 cfg = cfg or {**settings(), "channel_id": row["target_channel_id"] or settings().get("channel_id", "")}
                 owner, now = cfg.get("channel_id", ""), time.time()
+                from .publishing_plan import claim_allowed
+                if not claim_allowed(db, row, cfg, now):
+                    return False
                 from .quality_gate import rejection_reason as quality_reason
                 if quality_reason(json.loads(row['clip']),json.loads(row['result']),cfg,verify_file=True):
                     return False
@@ -368,12 +374,19 @@ class Store:
         if type(epoch) not in (int, float) or not math.isfinite(epoch) or epoch < 0:
             raise ValueError("Bitte einen gültigen Veröffentlichungszeitpunkt angeben; 0 entfernt den Termin.")
         with self.db() as db:
+            from .publishing_plan import CURRENT_KEY
+            if db.execute("""SELECT 1 FROM publishing_plan_entries e JOIN meta m
+                ON m.key=? AND m.value=e.plan_id WHERE e.clip_id=?""", (CURRENT_KEY, clip_id)).fetchone():
+                raise ValueError("Dieser Clip gehört zum Veröffentlichungsplan. Bitte den Plan neu erstellen.")
             changed = db.execute("UPDATE jobs SET not_before=?,updated=? WHERE id=? AND status IN ('queued','ready','failed')", (epoch,time.time(),clip_id)).rowcount
             if not changed:
                 raise ValueError("Nur wartende, fertige oder fehlgeschlagene Clips können geplant werden.")
         return self.get(clip_id)
 
     def ready_to_publish(self, now, interval, cfg=None):
+        from .publishing_plan import installed, ready_job
+        if installed(self):
+            return ready_job(self, now, cfg or settings())
         channel_id = cfg.get('channel_id', '') if cfg else None
         def same_channel(row):
             return channel_id is None or row.get('target_channel_id', '') in ('',channel_id)

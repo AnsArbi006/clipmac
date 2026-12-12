@@ -195,6 +195,35 @@ class PixelVerificationTests(unittest.TestCase):
             protect_camera_panel=False)
         self.assertTrue(result['approved'], result)
 
+    def test_caption_anchor_from_previous_section_does_not_collide_with_new_head(self):
+        from clipmac.quality_pixels import _caption_rectangles
+        section = self.with_head()
+        section['start'] = 1
+        previous = {'left': 300, 'top': 100, 'right': 800, 'bottom': 300, 'start': .7, 'end': 1}
+        current = {'left': 300, 'top': 760, 'right': 800, 'bottom': 950, 'start': 1, 'end': 1.1}
+        bounds = [previous, current]
+        # Both masks are retained for extraction-frame uncertainty.
+        self.assertEqual(len(_caption_rectangles(bounds, 1)), 2)
+        result = self.inspect(section=section, captions=bounds, at=1, protect_camera_panel=False)
+        self.assertTrue(result['approved'], result)
+
+    def test_caption_in_next_section_does_not_collide_with_previous_head(self):
+        result = self.inspect(section=self.with_head(), at=9.99, captions=[
+            {'left': 300, 'top': 100, 'right': 800, 'bottom': 300, 'start': 10, 'end': 10.1}],
+            protect_camera_panel=False)
+        self.assertTrue(result['approved'], result)
+
+    def test_crossing_caption_and_same_section_frame_margin_still_protect_head(self):
+        for start, end in ((.7, 1.01), (1.01, 1.1)):
+            section = self.with_head()
+            section['start'] = 1
+            with self.subTest(start=start, end=end):
+                result = self.inspect(section=section, at=1, captions=[
+                    {'left': 300, 'top': 100, 'right': 800, 'bottom': 300, 'start': start, 'end': end}],
+                    protect_camera_panel=False)
+                self.assertFalse(result['approved'])
+                self.assertIn('caption_overlaps_head', result['issues'])
+
     def test_static_policy_preserves_minimum_camera_comparison_area(self):
         result = self.inspect(section=self.with_head((300, 50, 700, 100)),
             captions=[{'left': 0, 'top': 140, 'right': 1080, 'bottom': 640}],

@@ -1,7 +1,7 @@
 /* Studio uses the same local authenticated API as the existing dashboard. */
 let studioLatest = null, studioPlanFilter = 'upcoming', studioAccountsKey = '', studioPlanKey = '', studioPlanChannel = '', studioPlanLimit = 24;
 const studioDateTime = value => new Intl.DateTimeFormat('de-DE', {timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(value*1000));
-const studioStatus = {queued:'In Vorbereitung',downloading:'Wird geladen',editing:'Wird geschnitten',ready:'Bereit',uploading:'Upload läuft',published:'Veröffentlicht',uploaded_private:'Sichtbarkeit prüfen',upload_unknown:'Upload prüfen',failed:'Fehlgeschlagen',policy_blocked:'Prüfung erforderlich',skipped:'Übersprungen'};
+const studioStatus = {queued:'In Vorbereitung',downloading:'Wird geladen',editing:'Wird geschnitten',ready:'Bereit',uploading:'Upload läuft',published:'Veröffentlicht',uploaded_private:'Sichtbarkeit prüfen',upload_unknown:'Upload prüfen',failed:'Fehlgeschlagen',policy_blocked:'Prüfung erforderlich',skipped:'Übersprungen',pending_quality:'Prüfung steht aus',prepared:'Bereit',held:'Zurückgehalten',missed:'Termin verpasst'};
 function studioNode(tag,text,cls){return el(tag,text,cls)}
 function studioSafeImage(url,title){const img=studioNode('img');img.alt=title;img.width=120;img.height=68;img.loading='lazy';if(typeof url==='string'&&(url.startsWith('https://')||url==='/dev-thumbnail.svg'))img.src=url;else img.hidden=true;img.onerror=()=>{img.hidden=true};return img}
 function studioFallbackPlan(s){return {paused:!s.active,per_batch:s.settings.publish_batch_size||1,interval_minutes:s.settings.publish_batch_interval_minutes||60,next_window_at:s.next_publish,timezone:'Europe/Berlin',items:s.jobs.map(j=>({id:j.id,title:j.result?.metadata?.title||j.clip.title,streamer:j.clip.broadcaster_name,thumbnail_url:j.clip.thumbnail_url,status:j.status,target_channel_id:j.target_channel_id||s.settings.channel_id,target_channel_title:j.target_channel_title||s.settings.channel_title,estimated_at:null,published_at:j.published,reason:j.error||''}))}}
@@ -15,7 +15,14 @@ function studioParseStreamerLimits(value,streamers){
  return limits;
 }
 function renderStudio(s){
- if($('automation-state')){$('automation-state').textContent=s.active?'Automatik aktiv':'Automatik pausiert';$('automation-state').dataset.active=String(Boolean(s.active));}
+ if($('automation-state')){$('automation-state').textContent=s.publishing_plan?.exists?(s.publishing_plan.status==='complete'?'Plan abgeschlossen':s.publishing_plan.enabled?'Veröffentlichungsplan aktiv':'Veröffentlichungsplan pausiert'):(s.active?'Automatik aktiv':'Automatik pausiert');$('automation-state').dataset.active=String(Boolean(s.active));}
+ $('start').textContent=s.publishing_plan?.exists?'Veröffentlichungsplan starten':'Automatik starten';
+ $('start').disabled=Boolean(s.active||s.publishing_plan?.exists&&s.publishing_plan.status==='complete');
+ if(s.publishing_plan?.exists){const plan=s.publishing_plan;
+  $('status').textContent=plan.status==='complete'?'Veröffentlichungsplan abgeschlossen':plan.enabled?'Veröffentlichungsplan aktiv · '+(s.publish_stage||s.stage||'Wartet auf den nächsten Termin'):'Veröffentlichungsplan pausiert · Termine bleiben gespeichert';
+  $('spacing').textContent='Gespeicherte Zeitfenster';$('batch-status').hidden=true;$('scan').disabled=true;
+  $('count').textContent=plan.counts?.pending_quality||0;$('ready').textContent=plan.counts?.prepared||0;
+ }
  studioLatest=s;
  $('studio-date').textContent=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'numeric',month:'long'}).format(new Date());
  const hours=Number(s.settings.lookback_hours||0);$('lookback-display').textContent=hours>=24&&hours%24===0?`${hours/24} Tage`:`${hours} Stunden`;
@@ -36,36 +43,84 @@ function renderStudio(s){
  }
  renderStudioPlan(s);renderStudioProfiles(s);renderStudioReport(s);renderStudioOverview(s);if(typeof renderInsights==='function')renderInsights(s);
 }
+function studioDisplayPlan(s){
+ const stored=s.publishing_plan;
+ if(!stored?.exists)return s.studio?.plan||studioFallbackPlan(s);
+ const owner=stored.channel_id,names=new Map((studioAccountData(s).items||[]).map(a=>[a.id,a.title])),jobs=new Map((s.jobs||[]).map(j=>[j.id,j]));
+ return {id:stored.id,fixed:true,estimated:false,paused:!stored.enabled,status:stored.status,
+  target_channel_id:owner,target_channel_title:names.get(owner)||owner||'Zielkanal fehlt',
+  timezone:'Europe/Berlin',counts:stored.counts||{},next_window_at:stored.next_at,
+  items:(stored.entries||[]).map(entry=>{const job=jobs.get(entry.clip_id)||{};return {
+   id:entry.clip_id,title:entry.title||job.result?.metadata?.title||job.clip?.title||entry.clip_id,
+   streamer:studioStreamerName(entry.streamer||job.clip?.broadcaster_name||''),thumbnail_url:entry.thumbnail||job.clip?.thumbnail_url,
+   status:entry.status,processing_status:job.status||'',reason:entry.reason||'',scheduled_at:entry.scheduled_at,expires_at:entry.expires_at,
+   target_channel_id:owner,target_channel_title:names.get(owner)||owner||'Zielkanal fehlt',
+   estimated_at:null,published_at:job.published||null,youtube_id:entry.youtube_id,fixed:true
+  }}).sort((a,b)=>a.scheduled_at-b.scheduled_at||a.id.localeCompare(b.id))};
+}
+function studioPlanStatus(item,s){
+ if(item.status==='pending_quality'){
+  const job=s.jobs.find(j=>j.id===item.id);
+  return ['editing','downloading'].includes(job?.status)?'Prüfung läuft':'Prüfung steht aus';
+ }
+ return studioStatus[item.status]||item.status;
+}
+let studioPlanBusy=false;
+async function studioPlanAction(action){
+ if(studioPlanBusy)return;
+ studioPlanBusy=true;$('plan-feedback').textContent='';
+ for(const id of ['plan-start','plan-pause'])$(id).disabled=true;
+ try{await post(action==='start'?'publishing-plan/start':'pause',{});await refresh();}
+ catch(error){$('plan-feedback').textContent=error.message;show(error.message);}
+ finally{studioPlanBusy=false;if(studioLatest)renderStudioPlan(studioLatest);}
+}
 function renderStudioPlan(s){
- const plan=s.studio?.plan||studioFallbackPlan(s),items=[...(plan.items||[])];
- const present=new Set(items.map(j=>j.id));
+ const plan=studioDisplayPlan(s),items=[...(plan.items||[])],fixed=Boolean(plan.fixed);
  const names=new Map((studioAccountData(s).items||[]).map(a=>[a.id,a.title]));
- for(const job of s.jobs){if(present.has(job.id)||!['queued','downloading','editing','ready','uploading','failed','upload_unknown','published','uploaded_private','policy_blocked'].includes(job.status))continue;items.push({id:job.id,title:job.result?.metadata?.title||job.clip.title,streamer:job.clip.broadcaster_name,thumbnail_url:job.clip.thumbnail_url,status:job.status,target_channel_id:job.target_channel_id,target_channel_title:names.get(job.target_channel_id)||job.target_channel_id||'Ziel nicht erfasst',published_at:job.published,reason:job.error||(['published','uploaded_private'].includes(job.status)?'':'Noch keine Schätzung verfügbar')})}
- if(studioPlanFilter==='published')items.sort((a,b)=>(b.published_at||b.published||0)-(a.published_at||a.published||0));
- if(studioPlanFilter==='upcoming'&&studioProfiles(s).some(p=>Object.keys(p.streamer_daily_limits||{}).length))items.sort((a,b)=>(a.estimated_at||Infinity)-(b.estimated_at||Infinity));
+ if(!fixed){
+  const present=new Set(items.map(j=>j.id));
+  for(const job of s.jobs){if(present.has(job.id)||!['queued','downloading','editing','ready','uploading','failed','upload_unknown','published','uploaded_private','policy_blocked'].includes(job.status))continue;items.push({id:job.id,title:job.result?.metadata?.title||job.clip.title,streamer:job.clip.broadcaster_name,thumbnail_url:job.clip.thumbnail_url,status:job.status,target_channel_id:job.target_channel_id,target_channel_title:names.get(job.target_channel_id)||job.target_channel_id||'Ziel nicht erfasst',published_at:job.published,reason:job.error||(['published','uploaded_private'].includes(job.status)?'':'Noch keine Schätzung verfügbar')})}
+ }
+ if(studioPlanFilter==='published')items.sort((a,b)=>(b.published_at||b.published||b.scheduled_at||0)-(a.published_at||a.published||a.scheduled_at||0));
+ else if(fixed)items.sort((a,b)=>a.scheduled_at-b.scheduled_at);
+ else if(studioPlanFilter==='upcoming'&&studioProfiles(s).some(p=>Object.keys(p.streamer_daily_limits||{}).length))items.sort((a,b)=>(a.estimated_at||Infinity)-(b.estimated_at||Infinity));
  $('plan-timezone').textContent=plan.timezone||'Europe/Berlin';
+ $('plan-title').textContent=fixed?'Dein gespeicherter Veröffentlichungsplan':'Deine Upload-Warteschlange';
+ $('plan-controls').hidden=!fixed;
+ $('plan-start').disabled=studioPlanBusy||!plan.paused||plan.status==='complete';
+ $('plan-pause').disabled=studioPlanBusy||plan.paused||plan.status==='complete';
  const blocked=s.publish_stage||Object.keys(s.worker_errors||{}).join(', ');
- const next=plan.next_window_at||s.next_publish;
- $('plan-next').textContent=plan.paused?'Automatik pausiert':blocked?blocked:next&&next*1000>Date.now()?`Nächstes Fenster · ${studioDateTime(next)}`:'Nächstes Fenster · sobald Clips bereit sind';
- $('plan-explainer').textContent=plan.paused?'Deine Warteschlange bleibt gespeichert. Starte die Automatik, wenn es weitergehen soll.':s.studio?.profiles?'Aktivierte Kanäle veröffentlichen nach ihren eigenen Profilregeln · Uploads nacheinander':`Bis zu ${plan.per_batch||s.settings.publish_batch_size||1} Videos je ${plan.interval_minutes||s.settings.publish_batch_interval_minutes||60} Minuten · nacheinander hochgeladen`;
- const split=studioStreamerBudget(s.settings);if(split)$('plan-explainer').textContent+=` · Tagesaufteilung dieses Profils: ${split}. Freie Plätze werden nicht auf den anderen Streamer übertragen.`;
- const statusGroups={upcoming:['queued','downloading','editing','ready','uploading'],published:['published','uploaded_private'],blocked:['failed','upload_unknown','policy_blocked']};
+ const next=fixed?plan.next_window_at:plan.next_window_at||s.next_publish;
+ if(fixed){
+  $('plan-next').textContent=plan.status==='complete'?'Plan abgeschlossen':plan.paused?'Veröffentlichungsplan pausiert':blocked?blocked:next?`Plan aktiv · nächster Termin ${studioDateTime(next)}`:'Plan aktiv · keine weiteren Termine';
+  const counts=plan.counts||{};
+  $('plan-explainer').textContent=`${plan.target_channel_title} · ${items.length} gespeicherte Termine · ${counts.prepared||0} bereit · ${counts.pending_quality||0} Prüfung offen · ${counts.published||0} veröffentlicht · ${counts.held||0} zurückgehalten · ${counts.missed||0} verpasst. Der Plan bleibt nach einem Neustart gespeichert.`;
+  $('plan-footnote').textContent='Gespeicherte Zeitfenster in Berlin, keine Veröffentlichungsgarantie: Nur erfolgreich geprüfte Clips werden innerhalb ihres Fensters hochgeladen. Verpasste Termine werden nicht gesammelt nachgeholt. Der Mac muss laufen und online sein.';
+ }else{
+  $('plan-next').textContent=plan.paused?'Automatik pausiert':blocked?blocked:next&&next*1000>Date.now()?`Nächstes Fenster · ${studioDateTime(next)}`:'Nächstes Fenster · sobald Clips bereit sind';
+  $('plan-explainer').textContent=plan.paused?'Deine Warteschlange bleibt gespeichert. Starte die Automatik, wenn es weitergehen soll.':s.studio?.profiles?'Aktivierte Kanäle veröffentlichen nach ihren eigenen Profilregeln · Uploads nacheinander':`Bis zu ${plan.per_batch||s.settings.publish_batch_size||1} Videos je ${plan.interval_minutes||s.settings.publish_batch_interval_minutes||60} Minuten · nacheinander hochgeladen`;
+  const split=studioStreamerBudget(s.settings);if(split)$('plan-explainer').textContent+=` · Tagesaufteilung dieses Profils: ${split}. Freie Plätze werden nicht auf den anderen Streamer übertragen.`;
+  $('plan-footnote').textContent='Zeiten sind Schätzungen. Verarbeitung, Freigaben, Plattformlimits und ein schlafender Mac können sie verschieben.';
+ }
+ const statusGroups={upcoming:['queued','downloading','editing','ready','uploading','pending_quality','prepared'],published:['published','uploaded_private'],blocked:['failed','upload_unknown','policy_blocked','held','missed']};
  const openReports=new Set((s.reports||[]).filter(r=>r.status==='open').map(r=>r.clip_id));
- const filtered=items.filter(j=>(!studioPlanChannel||j.target_channel_id===studioPlanChannel)&&(statusGroups[studioPlanFilter].includes(j.status)||studioPlanFilter==='blocked'&&openReports.has(j.id)));
+ const filtered=items.filter(j=>(!studioPlanChannel||j.target_channel_id===studioPlanChannel)&&(studioPlanFilter==='all'||statusGroups[studioPlanFilter].includes(j.status)||studioPlanFilter==='blocked'&&openReports.has(j.id)));
  const selected=filtered.slice(0,studioPlanLimit);$('plan-more').hidden=filtered.length<=studioPlanLimit;
  const itemCount=filtered.length;$('plan-count').textContent=`${itemCount} ${itemCount===1?'Video':'Videos'}`;
  for(const button of document.querySelectorAll('[data-plan-filter]'))button.setAttribute('aria-pressed',String(button.dataset.planFilter===studioPlanFilter));
- const key=JSON.stringify([selected,studioPlanFilter,studioPlanChannel]);if(key===studioPlanKey)return;studioPlanKey=key;
+ const key=JSON.stringify([selected,studioPlanFilter,studioPlanChannel,fixed]);if(key===studioPlanKey)return;studioPlanKey=key;
  const container=$('plan-items');if(container.contains(document.activeElement)){studioPlanKey='';return}container.replaceChildren();
- if(!selected.length){const empty=studioNode('div',undefined,'plan-empty');empty.append(studioNode('span',studioPlanFilter==='upcoming'?'Keine offenen Uploads':studioPlanFilter==='blocked'?'Keine Probleme in dieser Auswahl':'Noch keine Veröffentlichungen','empty-title'),studioNode('p',studioPlanFilter==='upcoming'?'Neue passende Clips erscheinen hier nach der Suche.':'Sobald sich der Status ändert, erscheint das Video hier.'));container.append(empty);return}
- for(const item of selected){const row=studioNode('article',undefined,'plan-item');const time=studioNode('div',undefined,'plan-time');const when=item.published_at||item.published||item.estimated_at;time.append(studioNode('strong',when?studioDateTime(when):item.status==='uploading'?'Jetzt':'Noch offen'),studioNode('span',item.status==='published'?'Veröffentlicht':item.status==='uploaded_private'?'Hochgeladen':item.estimated_at?'Geschätzt':'Abhängig vom Status'));row.append(time);
+ if(!selected.length){const empty=studioNode('div',undefined,'plan-empty');empty.append(studioNode('span',studioPlanFilter==='upcoming'?'Keine offenen Uploads':studioPlanFilter==='blocked'?'Keine Probleme in dieser Auswahl':'Keine Videos in dieser Auswahl','empty-title'),studioNode('p',fixed?'Alle gespeicherten Termine findest du unter „Alle Termine“. Andere Bibliotheksvideos gehören nicht automatisch zu diesem Plan.':studioPlanFilter==='upcoming'?'Neue passende Clips erscheinen hier nach der Suche.':'Sobald sich der Status ändert, erscheint das Video hier.'));container.append(empty);return}
+ for(const item of selected){const row=studioNode('article',undefined,'plan-item');const time=studioNode('div',undefined,'plan-time');const when=item.published_at||item.published||item.scheduled_at||item.estimated_at;time.append(studioNode('strong',when?studioDateTime(when):item.status==='uploading'?'Jetzt':'Noch offen'),studioNode('span',item.published_at&&item.status==='published'?'Veröffentlicht':item.status==='uploaded_private'?'Hochgeladen':fixed?'Geplant · Berlin':item.estimated_at?'Geschätzt':'Abhängig vom Status'));if(fixed&&item.expires_at)time.append(studioNode('small',`Fenster bis ${studioDateTime(item.expires_at)}`));row.append(time);
   const imageBox=studioNode('div',undefined,'plan-thumbnail');imageBox.append(studioSafeImage(item.thumbnail_url,item.title||'Clip-Vorschau'));imageBox.append(studioNode('span',(item.streamer||'Clip').slice(0,1),'plan-thumbnail-fallback'));row.append(imageBox);
-  const info=studioNode('div',undefined,'plan-info');info.append(studioNode('strong',item.title||'Clip ohne Titel'),studioNode('span',`${item.streamer||'Streamer'} → ${item.target_channel_title||item.target_channel_id||'Ziel noch nicht zugeordnet'}`));if(item.reason){const reason=studioNode('p',item.reason,'plan-reason');info.append(reason)}row.append(info);row.append(studioNode('span',studioStatus[item.status]||item.status,'plan-status status-'+item.status));
+  const info=studioNode('div',undefined,'plan-info');info.append(studioNode('strong',item.title||'Clip ohne Titel'),studioNode('span',`${item.streamer||'Streamer'} → ${item.target_channel_title||item.target_channel_id||'Ziel noch nicht zugeordnet'}`));if(item.reason){const reason=studioNode('p',item.reason,'plan-reason');info.append(reason)}row.append(info);row.append(studioNode('span',studioPlanStatus(item,s),'plan-status status-'+item.status));
   const job=s.jobs.find(j=>j.id===item.id);if(job?.result?.file){const preview=studioNode('button','Vorschau','plan-preview');preview.type='button';preview.onclick=()=>openPreview(job);row.append(preview)}
-  if(job&&['queued','ready','failed'].includes(job.status)){const details=studioNode('details',undefined,'plan-schedule');details.open=studioScheduleOpen.has(job.id);details.append(studioNode('summary','Termin anpassen'),studioScheduleControl(job));details.ontoggle=()=>{if(details.open)studioScheduleOpen.add(job.id);else studioScheduleOpen.delete(job.id)};row.append(details)}
+  if(!fixed&&job&&['queued','ready','failed'].includes(job.status)){const details=studioNode('details',undefined,'plan-schedule');details.open=studioScheduleOpen.has(job.id);details.append(studioNode('summary','Termin anpassen'),studioScheduleControl(job));details.ontoggle=()=>{if(details.open)studioScheduleOpen.add(job.id);else studioScheduleOpen.delete(job.id)};row.append(details)}
   container.append(row)
  }
 }
+$('plan-start').onclick=()=>studioPlanAction('start');
+$('plan-pause').onclick=()=>studioPlanAction('pause');
 $('studio-connect').onclick=async()=>{const button=$('studio-connect');button.disabled=true;try{if(!studioAccountData(studioLatest).oauth_client_configured){openStudioSettings();$('oauth-advanced').open=true;return}await post('youtube-connect');$('account-feedback').textContent='Google-Anmeldung geöffnet. Die Automatik pausiert für die Kontoverbindung.'}catch(e){$('account-feedback').textContent=e.message;show(e.message)}finally{await refresh().catch(()=>{})}};
 $('sidebar-settings').onclick=()=>openStudioSettings();
 $('studio-open-oauth').onclick=()=>{openStudioSettings();$('oauth-advanced').open=true;$('oauth-advanced').scrollIntoView({block:'nearest'})};
@@ -137,7 +192,7 @@ $('channel-profile-form').onsubmit=async e=>{
  const data={channel_id:$('profile-channel').value,content_type:$('profile-content').value,enabled:$('profile-enabled').checked,streamers:$('profile-streamers').value.split(',').map(v=>v.trim().toLowerCase()).filter(Boolean),lookback_hours:Number($('profile-lookback').value),auto_expand_lookback:$('profile-expand').checked,max_lookback_hours:Math.round(Number($('profile-max-days').value)*24),top_per_streamer:Number($('profile-top').value),publish_batch_size:Number($('profile-batch').value),publish_batch_interval_minutes:Number($('profile-gap').value),daily_publish_limit:Number($('profile-daily-limit').value),made_for_kids:$('profile-kids').checked};
  try{data.streamer_daily_limits=studioParseStreamerLimits($('profile-streamer-limits').value,data.streamers);await post('profiles/save',data);if(typeof loaded!=='undefined')loaded=false;profileDirty=false;profileLoadedChannel='';await refresh();$('profile-feedback').textContent='Kanalprofil gespeichert. Änderungen gelten für diesen Kanal.'}catch(err){$('profile-feedback').textContent=err.message;show(err.message)}finally{profileSaving=false;$('profile-fields').disabled=false;$('profile-save').disabled=false;$('profile-save').textContent='Kanalprofil speichern'}
 };
-function updateImportNote(){const profile=studioProfiles(studioLatest).find(p=>p.channel_id===$('import-channel').value);$('import-publish-note').textContent=profile?.enabled&&studioLatest?.active?'Dieses Kanalprofil und die Automatik sind aktiv. Nach erfolgreicher Prüfung kann dein importiertes Video automatisch veröffentlicht werden.':'Der Import landet in der Warteschlange. Veröffentlicht wird erst, wenn dieses Kanalprofil und die Automatik aktiviert sind.'}
+function updateImportNote(){const profile=studioProfiles(studioLatest).find(p=>p.channel_id===$('import-channel').value);$('import-publish-note').textContent=studioLatest?.publishing_plan?.exists?'Der Import wird in der Bibliothek gespeichert. Er wird nicht automatisch in den bestehenden Veröffentlichungsplan aufgenommen.':profile?.enabled&&studioLatest?.active?'Dieses Kanalprofil und die Automatik sind aktiv. Nach erfolgreicher Prüfung kann dein importiertes Video automatisch veröffentlicht werden.':'Der Import landet in der Warteschlange. Veröffentlicht wird erst, wenn dieses Kanalprofil und die Automatik aktiviert sind.'}
 function setImportFile(file){if(importBusy)return;importFile=null;if(!file)return;if(!/\.mp4$/i.test(file.name)){$('import-feedback').textContent='Bitte eine MP4-Datei wählen.';return}if(file.size>500*1024*1024){$('import-feedback').textContent='Die Datei ist größer als 500 MiB.';return}if(!file.size){$('import-feedback').textContent='Die ausgewählte Datei ist leer.';return}importFile=file;$('import-file-label').textContent=`${file.name} · ${(file.size/1024/1024).toFixed(1)} MiB`;$('import-feedback').textContent='';if(!$('import-title-input').value)$('import-title-input').value=file.name.replace(/\.mp4$/i,'').slice(0,100)}
 $('import-file').onchange=()=>setImportFile($('import-file').files[0]);$('import-channel').onchange=updateImportNote;
 for(const event of ['dragenter','dragover'])$('import-drop').addEventListener(event,e=>{e.preventDefault();$('import-drop').classList.add('dragging')});
@@ -182,7 +237,7 @@ function showStudioView(focus=true) {
  const [title,description]=studioViews[studioView];
  $('page-title').textContent=title;$('page-description').textContent=description;$('breadcrumb-page').textContent=title;
  document.title=title+' · ClipMac Studio';
- if(studioView==='plan'&&['upcoming','published','blocked'].includes(route.filter)){
+ if(studioView==='plan'&&['all','upcoming','published','blocked'].includes(route.filter)){
   studioPlanFilter=route.filter;studioPlanKey='';if(studioLatest)renderStudioPlan(studioLatest);
  }
  if(studioLatest&&typeof renderInsights==='function')renderInsights(studioLatest);
@@ -197,8 +252,9 @@ function studioOverviewModel(s,channelId) {
  const reports=new Set((s.reports||[]).filter(r=>r.status==='open').map(r=>r.clip_id));
  const problems=jobs.filter(j=>['failed','upload_unknown','policy_blocked'].includes(j.status)||reports.has(j.id));
  const daily=profile.daily_publish||(channelId===cfg.channel_id?s.daily_publish:null);
- const items=(s.studio?.plan?.items||studioFallbackPlan(s).items).filter(j=>j.target_channel_id===channelId);
- const upcoming=items.filter(j=>['queued','downloading','editing','ready','uploading'].includes(j.status)).sort((a,b)=>(a.status==='uploading'?-1:b.status==='uploading'?1:0)||(a.estimated_at||Infinity)-(b.estimated_at||Infinity));
+ const displayedPlan=studioDisplayPlan(s),storedPlan=s.publishing_plan?.exists?s.publishing_plan:null;
+ const items=(displayedPlan.items||[]).filter(j=>j.target_channel_id===channelId);
+ const upcoming=items.filter(j=>['queued','downloading','editing','ready','uploading','pending_quality','prepared'].includes(j.status)).sort((a,b)=>(a.status==='uploading'?-1:b.status==='uploading'?1:0)||(a.scheduled_at||a.estimated_at||Infinity)-(b.scheduled_at||b.estimated_at||Infinity));
  const workerErrors=Object.values(s.worker_errors||{}).filter(Boolean);
  const channelErrors=Object.entries(s.channel_errors||{}).filter(([key])=>key===channelId||key.startsWith(channelId+':')).map(([,value])=>value);
  const alerts=[...workerErrors.map(String),...channelErrors.map(String)];
@@ -208,6 +264,9 @@ function studioOverviewModel(s,channelId) {
  if(!account){title='Verbinde deinen ersten Kanal';detail='Unter „Kanäle & Regeln“ meldest du dich bei YouTube an und legst den Ablauf fest.';kind='paused'}
  else if(workerErrors.length||channelErrors.length){title='Veröffentlichung braucht Aufmerksamkeit';detail=String(channelErrors[0]||workerErrors[0]);kind='warning'}
  else if(s.auth_running){title='Google-Anmeldung läuft';detail='Schließe die Anmeldung im geöffneten Google-Fenster ab.';kind='paused'}
+ else if(storedPlan&&storedPlan.channel_id!==channelId){title='Dieser Kanal gehört nicht zum gespeicherten Plan';detail=`Der aktuelle Veröffentlichungsplan ist an ${displayedPlan.target_channel_title} gebunden. Die Kanalauswahl ändert dieses Ziel nicht.`;kind='paused'}
+ else if(storedPlan?.status==='complete'){title='Veröffentlichungsplan abgeschlossen';detail='Alle gespeicherten Termine sind abgeschlossen, zurückgehalten oder verpasst. Es werden keine weiteren Bibliotheksvideos angehängt.';kind='waiting'}
+ else if(storedPlan&&!storedPlan.enabled){title='Veröffentlichungsplan pausiert';detail='Die Termine bleiben gespeichert. Unter „Warteschlange“ kannst du den Plan fortsetzen; verpasste Zeitfenster werden nicht nachgeholt.';kind='paused'}
  else if(!s.active){title='Automatik ist pausiert';detail='Deine Warteschlange bleibt gespeichert. Mit „Automatik starten“ setzt du die Verarbeitung fort.';kind='paused'}
  else if(profile.enabled===false){title='Dieses Kanalprofil ist deaktiviert';detail='Andere aktivierte Kanäle können weiterlaufen. Die Regeln dieses Kanals findest du unter „Kanäle & Regeln“.';kind='paused'}
  else if(account.connected===false){title='YouTube-Anmeldung fehlt';detail='Verbinde diesen Kanal erneut, bevor seine Videos veröffentlicht werden können.';kind='warning'}
@@ -218,6 +277,9 @@ function studioOverviewModel(s,channelId) {
  else if(daily?.blocked){title=daily.reserved?'Tagesbudget ist belegt':'Tageslimit erreicht';detail=`${daily.published} von ${daily.limit} heute hochgeladen${daily.reserved?' · '+daily.reserved+' weitere Plätze reserviert':''}. Weiter frühestens ${daily.reset_at?studioDateTime(daily.reset_at)+' Uhr (Berlin)':'am nächsten Berliner Kalendertag'}; weitere Prüfungen gelten.`;kind='waiting'}
  else if(profile.publish_enabled===false){title='Veröffentlichung ist ausgeschaltet';detail='Clips können vorbereitet werden. Öffentliche Uploads sind für diesen Kanal ausgeschaltet.';kind='paused'}
  else if(jobs.some(j=>j.status==='uploading')){title='Ein Video wird hochgeladen';detail='Der nächste Clip wartet, bis der laufende Upload abgeschlossen ist.'}
+ else if(storedPlan){
+  const next=storedPlan.next_at;title=next?'Nächster Plantermin '+studioDateTime(next):'Veröffentlichungsplan aktiv';detail='Gespeicherte Zeitfenster in Berlin. Nur geprüfte Clips werden veröffentlicht; Fehler bei einem Clip stoppen nicht die übrigen Termine.';
+ }
  else if(upcoming.length){
   const next=upcoming.find(j=>j.estimated_at);
   title=next?'Nächster Upload voraussichtlich '+studioDateTime(next.estimated_at):'Clips werden vorbereitet';
@@ -225,9 +287,9 @@ function studioOverviewModel(s,channelId) {
  }
  else {title='Wartet auf passende Clips';detail='Die Automatik prüft deine Quellen nach den gespeicherten Suchregeln.'}
  if(unknown.length)alerts.push(`${unknown.length} Upload${unknown.length===1?'':'s'} ohne eindeutige Empfangsbestätigung. Vor einem erneuten Upload abgleichen.`);
- return {jobs,profile,account,daily,upcoming,problems,alerts,title,detail,kind,
-  ready:jobs.filter(j=>j.status==='ready').length,
-  processing:jobs.filter(j=>['queued','downloading','editing'].includes(j.status)).length};
+ return {jobs,profile,account,daily,upcoming,problems:storedPlan?items.filter(j=>['held','missed','upload_unknown'].includes(j.status)):problems,alerts,title,detail,kind,
+  ready:storedPlan?items.filter(j=>j.status==='prepared').length:jobs.filter(j=>j.status==='ready').length,
+  processing:storedPlan?items.filter(j=>j.status==='pending_quality').length:jobs.filter(j=>['queued','downloading','editing'].includes(j.status)).length};
 }
 function openStudioSettings(){if(studioLatest&&typeof loadAdvancedSettings==='function')loadAdvancedSettings(studioLatest);$('settings-dialog').showModal()}
 function studioCadence(cfg){const size=Number(cfg.publish_batch_size)||1;if(size>1)return `Bis zu ${size} Videos je ${Number(cfg.publish_batch_interval_minutes)||60} Minuten.`;const gap=Number(cfg.publish_interval_minutes)||0;return gap?`Einzeluploads mit mindestens ${gap} Minuten Abstand.`:'Einzeluploads ohne zusätzlichen Mindestabstand.'}
@@ -258,10 +320,10 @@ function renderStudioOverview(s) {
  }
  const upcoming=model.upcoming.slice(0,4),key=JSON.stringify(upcoming);
  if(key!==studioOverviewKey){studioOverviewKey=key;const list=$('overview-upcoming');list.replaceChildren();
-  if(!upcoming.length){const empty=studioNode('div',undefined,'plan-empty');empty.append(studioNode('strong','Hier erscheinen deine nächsten Shorts.'),studioNode('p','Passende Clips werden nach der Suche vorbereitet. Fertige Videos kannst du auch importieren.'));list.append(empty)}
+  if(!upcoming.length){const empty=studioNode('div',undefined,'plan-empty');empty.append(studioNode('strong','Hier erscheinen deine nächsten Shorts.'),studioNode('p',s.publishing_plan?.exists?'In dieser Auswahl stehen keine weiteren Plantermine an. Alle Termine und Prüffälle findest du in der Warteschlange.':'Passende Clips werden nach der Suche vorbereitet. Fertige Videos kannst du auch importieren.'));list.append(empty)}
   for(const item of upcoming){const row=studioNode('article',undefined,'overview-clip'),thumb=studioNode('div',undefined,'plan-thumbnail');thumb.append(studioSafeImage(item.thumbnail_url,''));
-   const info=studioNode('div',undefined,'overview-clip-info');info.append(studioNode('strong',item.title||'Clip ohne Titel'),studioNode('span',`${item.streamer||'Import'} · ${item.estimated_at?studioDateTime(item.estimated_at)+' · geschätzt':studioStatus[item.status]||item.status}`));
-   if(!item.estimated_at&&item.reason)info.append(studioNode('small',item.reason));row.append(thumb,info);
+   const info=studioNode('div',undefined,'overview-clip-info');info.append(studioNode('strong',item.title||'Clip ohne Titel'),studioNode('span',`${item.streamer||'Import'} · ${item.scheduled_at?studioDateTime(item.scheduled_at)+' · geplant':item.estimated_at?studioDateTime(item.estimated_at)+' · geschätzt':studioPlanStatus(item,s)}`));
+   if((item.fixed||!item.estimated_at)&&item.reason)info.append(studioNode('small',item.reason));row.append(thumb,info);
    const job=model.jobs.find(j=>j.id===item.id);if(job?.result?.file){const button=studioNode('button','Vorschau');button.type='button';button.setAttribute('aria-label','Vorschau: '+(item.title||'Clip'));button.onclick=()=>openPreview(job);row.append(button)}else row.append(studioNode('span',studioStatus[item.status]||item.status,'plan-status status-'+item.status));list.append(row);
   }
  }
